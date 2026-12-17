@@ -441,7 +441,7 @@ export function registerAuthRoutes(
       html: `<p>Welcome to AUTOPILOT QA.</p><p>Verify your email by opening: <a href="${verifyUrl}">${verifyUrl}</a></p>`,
     });
 
-    const userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as DbUserRow;
+    const userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as unknown as DbUserRow;
     const session = createUserSession({
       userId,
       isAdminSession: false,
@@ -491,7 +491,7 @@ export function registerAuthRoutes(
 
     const userRow = db
       .prepare("SELECT * FROM users WHERE email = ?")
-      .get(normalizedEmail) as DbUserRow | undefined;
+      .get(normalizedEmail) as unknown as DbUserRow | undefined;
 
     if (!userRow || !userRow.password_hash) {
       return res.status(401).json({
@@ -549,7 +549,7 @@ export function registerAuthRoutes(
       now,
       userRow.id
     );
-    const updatedUser = db.prepare("SELECT * FROM users WHERE id = ?").get(userRow.id) as unknown as DbUserRow;
+    const updatedUser = db.prepare("SELECT * FROM users WHERE id = ?").get(userRow.id) as unknown as unknown as DbUserRow;
 
     const session = createUserSession({
       userId: userRow.id,
@@ -865,7 +865,7 @@ export function registerAuthRoutes(
 
     const adminRow = db
       .prepare("SELECT * FROM users WHERE email = ?")
-      .get(PRIMARY_ADMIN_EMAIL) as unknown as DbUserRow;
+      .get(PRIMARY_ADMIN_EMAIL) as unknown as unknown as DbUserRow;
 
     const cleanMember = (memberName || "").trim();
     const displayName = cleanMember ? `${cleanMember} · Team Admin` : "CODE CATALYST Team";
@@ -876,7 +876,7 @@ export function registerAuthRoutes(
       now,
       adminRow.id
     );
-    const refreshedAdmin = db.prepare("SELECT * FROM users WHERE id = ?").get(adminRow.id) as unknown as DbUserRow;
+    const refreshedAdmin = db.prepare("SELECT * FROM users WHERE id = ?").get(adminRow.id) as unknown as unknown as DbUserRow;
 
     const session = createUserSession({
       userId: refreshedAdmin.id,
@@ -927,7 +927,7 @@ export function registerAuthRoutes(
     const normalizedEmail = normalizeEmail(email || "");
     const adminRow = db
       .prepare("SELECT * FROM users WHERE email = ? AND role = 'admin' AND admin_tier IS NOT NULL")
-      .get(normalizedEmail) as DbUserRow | undefined;
+      .get(normalizedEmail) as unknown as DbUserRow | undefined;
 
     if (!adminRow) {
       return res.status(403).json({
@@ -969,7 +969,7 @@ export function registerAuthRoutes(
         adminRow.id
       );
     }
-    const refreshed = db.prepare("SELECT * FROM users WHERE id = ?").get(adminRow.id) as unknown as DbUserRow;
+    const refreshed = db.prepare("SELECT * FROM users WHERE id = ?").get(adminRow.id) as unknown as unknown as DbUserRow;
 
     const session = createUserSession({
       userId: refreshed.id,
@@ -1166,7 +1166,7 @@ export function registerAuthRoutes(
       auth.user.id
     );
 
-    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(auth.user.id) as unknown as DbUserRow;
+    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(auth.user.id) as unknown as unknown as DbUserRow;
     return res.json({ user: toSafeUserDTO(updated, auth.verifiedVia) });
   });
 
@@ -1199,7 +1199,7 @@ export function registerAuthRoutes(
       provider
     );
 
-    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(auth.user.id) as unknown as DbUserRow;
+    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(auth.user.id) as unknown as unknown as DbUserRow;
     return res.json({ unlinked: true, user: toSafeUserDTO(updated, auth.verifiedVia) });
   });
 
@@ -1373,7 +1373,7 @@ export function registerAuthRoutes(
     let isNewRegistration = false;
 
     if (existingOAuth) {
-      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(existingOAuth.user_id) as DbUserRow | undefined;
+      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(existingOAuth.user_id) as unknown as DbUserRow | undefined;
     } else if (cleanEmail) {
       // Security requirement #6: NEVER automatically link accounts solely by matching email!
       const emailConflict = db
@@ -1435,7 +1435,7 @@ export function registerAuthRoutes(
         now
       );
 
-      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(newUserId) as unknown as DbUserRow;
+      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(newUserId) as unknown as unknown as DbUserRow;
     } else {
       if (userRow.status === "suspended" || userRow.status === "inactive") {
         params.res.status(403).type("html").send(
