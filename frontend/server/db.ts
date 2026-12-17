@@ -18,11 +18,17 @@ export const PRIMARY_ADMIN_EMAIL = (
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
+const configuredSessionSecret = process.env["AUTH_SESSION_SECRET"]?.trim();
+if (
+  process.env["NODE_ENV"] === "production" &&
+  (!configuredSessionSecret || configuredSessionSecret === "MY_AUTH_SESSION_SECRET")
+) {
+  throw new Error("AUTH_SESSION_SECRET must be configured with a stable, unique value in production.");
+}
+
 const SESSION_SECRET_KEY =
-  process.env["AUTH_SESSION_SECRET"] &&
-  process.env["AUTH_SESSION_SECRET"].trim() &&
-  process.env["AUTH_SESSION_SECRET"] !== "MY_AUTH_SESSION_SECRET"
-    ? process.env["AUTH_SESSION_SECRET"].trim()
+  configuredSessionSecret && configuredSessionSecret !== "MY_AUTH_SESSION_SECRET"
+    ? configuredSessionSecret
     : crypto
         .createHash("sha256")
         .update(
@@ -402,6 +408,10 @@ function loadOrInitAuthState(): PersistedAuthState {
       ? process.env["ADMIN_TOTP_SECRET"].trim().toUpperCase().replace(/[^A-Z2-7]/g, "")
       : null;
 
+  if (process.env["NODE_ENV"] === "production" && !envTeamCode) {
+    throw new Error("ADMIN_TEAM_CODE must be configured in production; the built-in fallback is disabled.");
+  }
+
   if (fs.existsSync(AUTH_STATE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(AUTH_STATE_PATH, "utf8")) as Partial<PersistedAuthState>;
@@ -418,7 +428,7 @@ function loadOrInitAuthState(): PersistedAuthState {
     }
   }
 
-  const initialCode = envTeamCode || "CODECATALYSTs";
+  const initialCode = envTeamCode || crypto.randomBytes(24).toString("base64url");
   const hashedCode = hashSecret(initialCode);
   const state: PersistedAuthState = {
     teamCodeSalt: hashedCode.salt,
