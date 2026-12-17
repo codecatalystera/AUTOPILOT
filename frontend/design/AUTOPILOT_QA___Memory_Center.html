@@ -1,0 +1,1259 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Center — AUTOPILOT QA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c7e7e309bdd1df56===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0B1020',
+        'on-surface': '#F8FAFC',
+        'surface-secondary': '#101729',
+        'surface-sidebar': '#0D1424',
+        'surface-card': '#151F33',
+        'on-surface-card': '#F8FAFC',
+        'surface-elevated': '#1B2940',
+        'on-surface-elevated': '#F8FAFC',
+        'primary': '#8B5CF6',
+        'on-primary': '#0A0F1F',
+        'primary-container': '#23005C',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#0B1020',
+        'secondary-container': '#00363E',
+        'on-secondary-container': '#A2EEFF',
+        'text-secondary': '#94A3B8',
+        'text-muted': '#64748B',
+        'outline': '#263449',
+        'success': '#22C55E',
+        'on-success': '#0B1020',
+        'error': '#EF4444',
+        'on-error': '#0B1020',
+        'warning': '#F59E0B',
+        'on-warning': '#0B1020',
+        'running': '#38BDF8',
+        'on-running': '#0B1020',
+        'info': '#818CF8',
+        'on-info': '#0B1020',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex bg-surface text-on-surface">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="mobile-backdrop" class="fixed inset-0 z-40 bg-surface/80 lg:hidden hidden" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation (Shell Parity) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 min-h-screen bg-surface-sidebar border-r border-outline flex flex-col justify-between transition-transform duration-surface-enter ease-surface-enter -translate-x-full lg:translate-x-0 shrink-0" aria-label="Primary Navigation">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-outline">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <i data-lucide="cpu" class="w-4 h-4 text-secondary" aria-hidden="true"></i>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tracking-tight">AUTOPILOT QA</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-text-secondary">CODE CATALYST</span>
+            </div>
+          </div>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Toggle sidebar" class="hidden lg:inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+          <button id="mobile-close-btn" type="button" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="p-gutter-sm flex flex-col gap-gutter-xs">
+          <a href="../overview/OverviewDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Overview</span>
+          </a>
+          <a href="../ai-testing/AiTestingWorkspace.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="sparkles" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">AI Testing</span>
+          </a>
+          <a href="../test-generator/AiTestGenerator.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="wand-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test Generator</span>
+          </a>
+          <a href="../test-history/TestHistory.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="history" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test History</span>
+          </a>
+          <a href="../bug-intelligence/BugIntelligence.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="radar" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Intelligence</span>
+          </a>
+          <a href="../bug-reports/BugManagement.html" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <i data-lucide="bug" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Reports</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary tabular-nums"><span data-design-text-token="label-md" class="font-label text-label-md">11</span></span>
+          </a>
+          <a href="../memory-center/MemoryCenter.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change">
+            <i data-lucide="brain" class="w-4 h-4 text-secondary shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Memory Center</span>
+          </a>
+          <a href="../analytics/Analytics.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Analytics</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+            <div class="p-gutter-md border-t border-outline flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded-full bg-surface-elevated border border-outline flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">DK</span>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dhanraj</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Integration Lead</span>
+            </div>
+          </div>
+          <a href="../auth/SignIn.html" title="Sign out" aria-label="Sign out" class="sidebar-label inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+          </a>
+        </div>
+        <div class="sidebar-label flex items-center justify-between pt-gutter-xs border-t border-outline">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">CODE CATALYST</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums">v1.0.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Navigation Bar (Shell Parity) -->
+      <header class="h-16 px-gutter-lg bg-surface-secondary border-b border-outline flex items-center justify-between gap-gutter-md sticky top-0 z-30">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card border border-outline text-text-secondary hover:text-on-surface">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="flex flex-col">
+            <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-gutter-xs text-text-secondary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">AUTOPILOT QA</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Memory Center</span>
+            </nav>
+            <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface sm:hidden">Memory Center</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <!-- Global Search -->
+          <div class="hidden md:block w-64 lg:w-80">
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Global search</span>
+              <span aria-hidden="true" class="absolute left-gutter-md text-text-secondary pointer-events-none">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </span>
+              <input id="global-search" type="search" placeholder="Search memories, tests, or bugs..." class="w-full pl-10 pr-gutter-md py-gutter-xs rounded bg-surface border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+            </label>
+          </div>
+
+          <!-- Notifications -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (2 unread)" class="relative inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card text-text-secondary border border-outline hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-hidden="true" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
+          </button>
+
+          <!-- User Profile Avatar -->
+          <button type="button" aria-label="User profile menu" class="inline-flex items-center gap-gutter-sm pl-gutter-xs pr-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline hover:bg-surface-elevated transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-full bg-primary-container border border-primary flex items-center justify-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-primary-container">DK</span>
+            </span>
+            <span data-design-text-token="label-md" class="hidden sm:inline font-label text-label-md text-on-surface">Dhanraj</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Memory Center Content -->
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Header & Service State Switcher -->
+        <section class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Hindsight Memory Center</h2>
+              <span data-component-id="badge-info" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-card border border-info text-info">
+                <i data-lucide="database" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Sample Knowledge · Demo Only</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary text-balance">
+              Simulated Hindsight QA memory. Sample nodes and Retain/Recall/Reflect actions run in this session only and do not save permanently.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-xs shrink-0" role="group" aria-label="Memory Center states">
+            <button type="button" data-mc-state="Success" class="mc-state-btn px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary transition-colors duration-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Success</span>
+            </button>
+            <button type="button" data-mc-state="Loading" class="mc-state-btn px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline text-running hover:text-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Loading</span>
+            </button>
+            <button type="button" data-mc-state="Disconnected" class="mc-state-btn px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline text-warning hover:text-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Disconnected</span>
+            </button>
+            <button type="button" data-mc-state="Empty" class="mc-state-btn px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Empty</span>
+            </button>
+            <button type="button" data-mc-state="Error" class="mc-state-btn px-gutter-sm py-gutter-xs rounded bg-surface border border-outline text-error hover:border-error transition-colors duration-state-change">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Error</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Simulated Loading / Disconnected / Empty / Error Hindsight State -->
+        <section id="hindsight-state-panel" class="bg-surface-card border border-outline rounded-md p-gutter-xl flex flex-col items-center text-center gap-gutter-md hidden" role="status" aria-live="polite">
+          <div class="w-12 h-12 rounded-full bg-surface-elevated border border-outline flex items-center justify-center">
+            <i id="hindsight-state-icon" data-lucide="unplug" class="w-6 h-6 text-warning" aria-hidden="true"></i>
+          </div>
+          <div class="flex flex-col gap-gutter-xs max-w-md">
+            <h3 id="hindsight-state-title" data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Hindsight Service Disconnected</h3>
+            <p id="hindsight-state-desc" data-design-text-token="body-md" class="font-body text-body-md text-text-secondary text-balance">
+              No live Hindsight server connected. Sample memories are shown in demo mode and changes do not save permanently.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+            <button id="restore-sample-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change">
+              <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Return to Sample Knowledge</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Active Memory Workspace -->
+        <div id="memory-workspace" class="flex flex-col gap-gutter-lg">
+
+          <!-- 4 Memory Dashboard KPI Cards -->
+          <section aria-label="Memory Dashboard Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card text-on-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Total Memories</span>
+                <i data-lucide="brain" class="w-4 h-4 text-primary" aria-hidden="true"></i>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span id="kpi-total-memories" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">412</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-secondary tabular-nums">7 categories</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Indexed QA knowledge nodes</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card text-on-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Recently Created</span>
+                <i data-lucide="sparkles" class="w-4 h-4 text-secondary" aria-hidden="true"></i>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span id="kpi-recent-memories" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">24</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-success tabular-nums">Last 7d</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Retained from test executions</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card text-on-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Retrieval Activity</span>
+                <i data-lucide="activity" class="w-4 h-4 text-running" aria-hidden="true"></i>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span id="kpi-retrieval-activity" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">18</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-running tabular-nums">24h recall</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Context hits during AI runs</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card text-on-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+              <header class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Hindsight Loop</span>
+                <i data-lucide="repeat" class="w-4 h-4 text-success" aria-hidden="true"></i>
+              </header>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span id="kpi-reflect-count" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">Active</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-success">Sample Demo</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Retain · Recall · Reflect</p>
+            </article>
+          </section>
+
+          <!-- Interactive Hindsight Loop: Retain -> Recall -> Reflect -->
+          <section aria-label="Hindsight Interactive Loop" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md pb-gutter-md border-b border-outline">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Simulated Hindsight Loop — Retain, Recall &amp; Reflect</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                  Explore how Hindsight stages a Stripe webhook fix, recalls it by context, and compares a baseline plan against a memory-guided plan (session demo only).
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-gutter-xs" role="tablist" aria-label="Hindsight operations">
+                <button id="loop-tab-retain" type="button" role="tab" aria-selected="true" class="loop-tab-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                  <i data-lucide="save" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">1. Retain</span>
+                </button>
+                <button id="loop-tab-recall" type="button" role="tab" aria-selected="false" class="loop-tab-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">2. Recall</span>
+                </button>
+                <button id="loop-tab-reflect" type="button" role="tab" aria-selected="false" class="loop-tab-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">3. Reflect</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Panel 1: RETAIN -->
+            <div id="loop-panel-retain" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+              <form id="retain-form" class="lg:col-span-7 flex flex-col gap-gutter-md">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="retain-title" class="text-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Interaction Summary</span></label>
+                    <input id="retain-title" type="text" value="Verified Stripe webhook SETNX idempotency fix (QA-104)" placeholder="What happened in this test or bug fix?" class="w-full px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="retain-category" class="text-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Memory Category</span></label>
+                    <select id="retain-category" class="w-full px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-body-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+                      <option value="Successful fixes">Successful fixes</option>
+                      <option value="Repeated bugs">Repeated bugs</option>
+                      <option value="Testing patterns">Testing patterns</option>
+                      <option value="Known issues">Known issues</option>
+                      <option value="Previous test results">Previous test results</option>
+                      <option value="Application behaviour">Application behaviour</option>
+                      <option value="Developer observations">Developer observations</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="retain-body" class="text-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Detailed Observation / Fix</span></label>
+                  <textarea id="retain-body" rows="3" placeholder="Capture root cause, assertion rule, or fix..." class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">Verified that acquiring a Redis SETNX lock by event.id before markPaid() blocks duplicate order mutations under concurrent Stripe webhook retries (Source: QA-104 · TEST-209).</textarea>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">Stages in session demo (resets on reload; not saved permanently)</span>
+                  <button id="retain-submit-btn" type="submit" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary shrink-0">
+                    <i data-lucide="plus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Stage in Session Demo</span>
+                  </button>
+                </div>
+              </form>
+
+              <div class="lg:col-span-5 bg-surface-secondary border border-outline rounded p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">Retain Output (Session Only)</span>
+                  <span id="retain-status-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">Ready</span>
+                </div>
+                <p id="retain-result-text" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                  Submit an interaction on the left to assign a sample memory ID and test Recall and Reflect in this browser session.
+                </p>
+                <div id="retain-next-step" class="hidden pt-gutter-xs border-t border-outline flex items-center justify-between gap-gutter-sm">
+                  <span id="retain-new-id" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">MEM-413 staged (session only)</span>
+                  <button id="goto-recall-btn" type="button" class="text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Test Recall Now →</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: RECALL -->
+            <div id="loop-panel-recall" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+              <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="recall-query-input" class="text-on-surface"><span data-design-text-token="label-md" class="font-label text-label-md">Query Previous Interactions</span></label>
+                  <div class="flex gap-gutter-xs">
+                    <input id="recall-query-input" type="text" value="webhook retry idempotency" placeholder="e.g. JWT refresh 401, webhook retry, rate limit..." class="flex-1 min-w-0 px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+                    <button id="run-recall-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                      <i data-lucide="search" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Recall</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-gutter-xs">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-text-secondary">Presets:</span>
+                  <button type="button" data-recall-preset="webhook retry idempotency" class="recall-preset-btn px-gutter-sm py-0.5 rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">Webhook Retry</span></button>
+                  <button type="button" data-recall-preset="JWT refresh 401" class="recall-preset-btn px-gutter-sm py-0.5 rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">JWT 401</span></button>
+                  <button type="button" data-recall-preset="rate limiter burst 429" class="recall-preset-btn px-gutter-sm py-0.5 rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">Rate Limit 429</span></button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 bg-surface-secondary border border-outline rounded p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">Recalled Context (ID · Source · Relevance)</span>
+                  <button id="goto-reflect-btn" type="button" class="text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Apply in Reflect →</span>
+                  </button>
+                </div>
+                <div id="recall-results-list" class="flex flex-col gap-gutter-xs">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: REFLECT -->
+            <div id="loop-panel-reflect" class="hidden flex flex-col gap-gutter-md">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Target Task: <span id="reflect-task-label" class="font-mono text-secondary">Stripe webhook retry &amp; idempotency regression plan</span></span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Compare a generic test plan without memory against a regression plan informed by recalled Hindsight memory.</span>
+                </div>
+                <button id="run-reflect-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                  <i data-lucide="sparkles" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Run Reflect Synthesis</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+                <div class="p-gutter-md rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Without Memory (Baseline)</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning">Generic</span>
+                  </div>
+                  <p id="reflect-baseline-text" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    1. Send a single POST request to /api/webhook and assert HTTP 200. 2. Check response JSON has status &#34;ok&#34; (misses concurrent duplicate event.id race).
+                  </p>
+                </div>
+                <div class="p-gutter-md rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">With Memory (MEM-412 · 96% relevance)</span>
+                    <span id="reflect-confidence-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">Source: QA-104 · TEST-209</span>
+                  </div>
+                  <p id="reflect-improved-text" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">
+                    1. Send 2 concurrent POST /api/webhook payloads with identical event.id. 2. Assert Redis SETNX idempotency lock prevents duplicate markPaid() writes (recalled from MEM-412).
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Visualization Row: Connected Knowledge Graph + Recent Operations -->
+          <section class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Memory Relationship Graph -->
+            <article class="lg:col-span-2 bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div>
+                  <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Connected Testing Knowledge</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">How Hindsight memories link test runs, bugs, and verified fixes</p>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="inline-flex items-center gap-gutter-xs text-text-secondary">
+                    <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Memory</span>
+                  </span>
+                  <span class="inline-flex items-center gap-gutter-xs text-text-secondary">
+                    <span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Test</span>
+                  </span>
+                  <span class="inline-flex items-center gap-gutter-xs text-text-secondary">
+                    <span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Bug</span>
+                  </span>
+                </div>
+              </header>
+
+              <!-- Clean Relationship Graph SVG -->
+              <div class="w-full bg-surface-secondary border border-outline rounded p-gutter-md">
+                <svg viewBox="0 0 640 210" class="w-full h-52" role="img" aria-label="Memory relationship graph linking Webhook Idempotency fix to Checkout tests and bug QA-104">
+                  <!-- Connecting edges -->
+                  <line x1="320" y1="105" x2="130" y2="50" stroke="#263449" stroke-width="2"></line>
+                  <line x1="320" y1="105" x2="130" y2="160" stroke="#263449" stroke-width="2"></line>
+                  <line x1="320" y1="105" x2="510" y2="50" stroke="#8B5CF6" stroke-width="1.5" stroke-dasharray="4 3"></line>
+                  <line x1="320" y1="105" x2="510" y2="160" stroke="#22D3EE" stroke-width="1.5" stroke-dasharray="4 3"></line>
+
+                  <!-- Left Node 1: Related Test -->
+                  <g>
+                    <rect x="24" y="28" width="180" height="44" rx="8" fill="#151F33" stroke="#22D3EE" stroke-width="1.5"></rect>
+                    <circle cx="42" cy="50" r="5" fill="#22D3EE"></circle>
+                    <text x="56" y="46" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter">Checkout Webhook</text>
+                    <text x="56" y="62" fill="#94A3B8" font-size="11" font-family="Spline Sans Mono">TEST-209 · Failed</text>
+                  </g>
+
+                  <!-- Left Node 2: Related Bug -->
+                  <g>
+                    <rect x="24" y="138" width="180" height="44" rx="8" fill="#151F33" stroke="#EF4444" stroke-width="1.5"></rect>
+                    <circle cx="42" cy="160" r="5" fill="#EF4444"></circle>
+                    <text x="56" y="156" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter">Signature Race Bug</text>
+                    <text x="56" y="172" fill="#94A3B8" font-size="11" font-family="Spline Sans Mono">QA-104 · Critical</text>
+                  </g>
+
+                  <!-- Center Node: Core Memory -->
+                  <g>
+                    <rect x="225" y="76" width="190" height="58" rx="12" fill="#1B2940" stroke="#8B5CF6" stroke-width="2"></rect>
+                    <circle cx="245" cy="105" r="6" fill="#8B5CF6"></circle>
+                    <text x="260" y="99" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter">Idempotency Key Fix</text>
+                    <text x="260" y="117" fill="#94A3B8" font-size="11" font-family="Inter">Successful Fixes · 96% match</text>
+                  </g>
+
+                  <!-- Right Node 1: Category -->
+                  <g>
+                    <rect x="440" y="28" width="176" height="44" rx="8" fill="#151F33" stroke="#263449" stroke-width="1.5"></rect>
+                    <circle cx="458" cy="50" r="5" fill="#8B5CF6"></circle>
+                    <text x="472" y="46" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter">Testing Patterns</text>
+                    <text x="472" y="62" fill="#94A3B8" font-size="11" font-family="Inter">Replay &amp; Concurrency</text>
+                  </g>
+
+                  <!-- Right Node 2: App Behaviour -->
+                  <g>
+                    <rect x="440" y="138" width="176" height="44" rx="8" fill="#151F33" stroke="#263449" stroke-width="1.5"></rect>
+                    <circle cx="458" cy="160" r="5" fill="#22D3EE"></circle>
+                    <text x="472" y="156" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter">App Behaviour</text>
+                    <text x="472" y="172" fill="#94A3B8" font-size="11" font-family="Inter">Stripe Retry Window</text>
+                  </g>
+                </svg>
+              </div>
+            </article>
+
+            <!-- Recent Memory Operations -->
+            <article class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Recent Operations</h3>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Hindsight Log</span>
+              </header>
+
+              <ul id="recent-ops-list" class="flex flex-col gap-gutter-sm">
+                <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">RECALL · Auth Refresh</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Injected 3 prior token patterns</span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">8m ago</span>
+                </li>
+
+                <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">RETAIN · Fix Verified</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Stored backoff guard for 429s</span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">1h ago</span>
+                </li>
+
+                <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-info">LINK · Bug QA-104</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Connected to Repeated Bugs</span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">3h ago</span>
+                </li>
+              </ul>
+            </article>
+          </section>
+
+          <!-- Memory Explorer: Category Filters + Search + Split List/Detail -->
+          <section class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+              <div>
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Knowledge Explorer</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Filter by memory category and inspect linked tests, bugs, and metadata</p>
+              </div>
+
+              <!-- Search Memories -->
+              <div class="w-full lg:w-80">
+                <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center">
+                  <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Search memories</span>
+                  <span aria-hidden="true" class="absolute left-gutter-md text-text-secondary pointer-events-none">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                  </span>
+                  <input id="memory-search" type="search" placeholder="Search memories..." class="w-full pl-10 pr-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+                </label>
+              </div>
+            </header>
+
+            <!-- 7 Category Filter Pills -->
+            <div id="category-filters" class="flex flex-wrap items-center gap-gutter-xs" role="tablist" aria-label="Memory categories">
+              <button type="button" data-category="all" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">All Categories</span>
+              </button>
+              <button type="button" data-category="Previous test results" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Previous test results</span>
+              </button>
+              <button type="button" data-category="Repeated bugs" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Repeated bugs</span>
+              </button>
+              <button type="button" data-category="Known issues" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Known issues</span>
+              </button>
+              <button type="button" data-category="Successful fixes" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Successful fixes</span>
+              </button>
+              <button type="button" data-category="Application behaviour" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Application behaviour</span>
+              </button>
+              <button type="button" data-category="Testing patterns" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Testing patterns</span>
+              </button>
+              <button type="button" data-category="Developer observations" class="cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Developer observations</span>
+              </button>
+            </div>
+
+            <!-- Split List & Detail View -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+              <!-- Memory Items List -->
+              <div id="memory-list" class="lg:col-span-7 flex flex-col gap-gutter-sm">
+                <button type="button" data-memory-id="MEM-412" data-category="Successful fixes" class="memory-item text-left p-gutter-md rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs transition-colors duration-state-change">
+                  <div class="flex items-center justify-between gap-gutter-sm w-full">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Enforce idempotency keys on Stripe webhook retries</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums shrink-0">Dec 15</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    Deduplicating webhook events by event.id in Redis prevented duplicate order state mutations under concurrent delivery.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                    <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-outline text-secondary">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Successful fixes</span>
+                    </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">QA-104 · TEST-209</span>
+                  </div>
+                </button>
+
+                <button type="button" data-memory-id="MEM-409" data-category="Repeated bugs" class="memory-item text-left p-gutter-md rounded bg-surface-secondary border border-outline hover:border-primary flex flex-col gap-gutter-xs transition-colors duration-state-change">
+                  <div class="flex items-center justify-between gap-gutter-sm w-full">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Stale JWT token cached across 401 refresh interceptor</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">Dec 14</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    Occurred 3 times across auth refactors when parallel requests trigger concurrent refresh calls without a mutex queue.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                    <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-outline text-error">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Repeated bugs</span>
+                    </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">QA-103 · TEST-198</span>
+                  </div>
+                </button>
+
+                <button type="button" data-memory-id="MEM-405" data-category="Testing patterns" class="memory-item text-left p-gutter-md rounded bg-surface-secondary border border-outline hover:border-primary flex flex-col gap-gutter-xs transition-colors duration-state-change">
+                  <div class="flex items-center justify-between gap-gutter-sm w-full">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Always assert rate-limiter headers under burst concurrency</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">Dec 12</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    Single-threaded sequential requests miss sliding-window drift; spawn 20+ parallel calls in Groq-generated scenarios.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                    <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-outline text-info">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Testing patterns</span>
+                    </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">TEST-191</span>
+                  </div>
+                </button>
+
+                <button type="button" data-memory-id="MEM-398" data-category="Known issues" class="memory-item text-left p-gutter-md rounded bg-surface-secondary border border-outline hover:border-primary flex flex-col gap-gutter-xs transition-colors duration-state-change">
+                  <div class="flex items-center justify-between gap-gutter-sm w-full">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Sandboxed iframe storage throws SecurityError on opaque origin</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">Dec 10</span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    Wrap localStorage and sessionStorage reads in try/catch blocks across all client preview bundles.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                    <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-outline text-warning">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Known issues</span>
+                    </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">QA-097</span>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Memory Detail Inspector -->
+              <aside id="memory-detail" class="lg:col-span-5 bg-surface-secondary border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-sm pb-gutter-sm border-b border-outline">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span id="detail-id" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">MEM-412 · Successful fixes</span>
+                    <h4 id="detail-title" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Enforce idempotency keys on Stripe webhook retries</h4>
+                  </div>
+                </header>
+
+                <p id="detail-body" data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">
+                  Deduplicating webhook events by event.id in Redis prevented duplicate order state mutations under concurrent delivery.
+                </p>
+
+                <!-- Metadata Grid -->
+                <dl class="grid grid-cols-2 gap-gutter-sm p-gutter-sm rounded bg-surface border border-outline">
+                  <div class="flex flex-col">
+                    <dt data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Created</dt>
+                    <dd id="detail-date" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">2026-12-15 14:22 UTC</dd>
+                  </div>
+                  <div class="flex flex-col">
+                    <dt data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Relevance</dt>
+                    <dd id="detail-confidence" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">96% (High)</dd>
+                  </div>
+                  <div class="flex flex-col">
+                    <dt data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Source</dt>
+                    <dd id="detail-source" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">QA-104 · TEST-209</dd>
+                  </div>
+                  <div class="flex flex-col">
+                    <dt data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Recalls</dt>
+                    <dd data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">7 times</dd>
+                  </div>
+                </dl>
+
+                <div class="p-gutter-sm rounded bg-surface border border-outline flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">Reason for Match</span>
+                  <p id="detail-reason" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">
+                    Concurrent Stripe webhook retry / duplicate event.id signature matches prior order-state race in QA-104.
+                  </p>
+                </div>
+
+                <!-- Related Tests & Bugs -->
+                <div class="flex flex-col gap-gutter-sm">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Linked Entities</span>
+                  <div class="flex flex-wrap gap-gutter-xs">
+                    <a href="../test-history/TestHistory.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline text-secondary hover:border-secondary transition-colors duration-state-change">
+                      <i data-lucide="flask-conical" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span id="detail-test" data-design-text-token="mono-sm" class="font-mono text-mono-sm">TEST-209 · Checkout Webhook</span>
+                    </a>
+                    <a href="../bug-reports/BugManagement.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface border border-outline text-on-surface hover:border-error transition-colors duration-state-change">
+                      <i data-lucide="bug" class="w-3.5 h-3.5 text-error" aria-hidden="true"></i>
+                      <span id="detail-bug" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">QA-104 · Signature Race</span>
+                    </a>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+
+      const sidebar = document.getElementById('sidebar');
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileCloseBtn = document.getElementById('mobile-close-btn');
+      const mobileBackdrop = document.getElementById('mobile-backdrop');
+      const collapseBtn = document.getElementById('sidebar-collapse-btn');
+      const sidebarLabels = document.querySelectorAll('.sidebar-label');
+
+      if (mobileMenuBtn) mobileMenuBtn.addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+        mobileBackdrop.classList.remove('hidden');
+      });
+      if (mobileCloseBtn) mobileCloseBtn.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+      if (mobileBackdrop) mobileBackdrop.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+
+      let collapsed = false;
+      if (collapseBtn) {
+        collapseBtn.addEventListener('click', () => {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('lg:w-60', !collapsed);
+          sidebar.classList.toggle('lg:w-16', collapsed);
+          sidebarLabels.forEach((el) => el.classList.toggle('hidden', collapsed));
+        });
+      }
+
+      // 5-State Switcher (Success / Loading / Disconnected / Empty / Error)
+      const statePanel = document.getElementById('hindsight-state-panel');
+      const stateTitle = document.getElementById('hindsight-state-title');
+      const stateDesc = document.getElementById('hindsight-state-desc');
+      const restoreBtn = document.getElementById('restore-sample-btn');
+      const workspace = document.getElementById('memory-workspace');
+      const mcStateBtns = document.querySelectorAll('.mc-state-btn');
+
+      const mcStateConfigs = {
+        Success: null,
+        Loading: {
+          title: 'Loading Hindsight Memories...',
+          desc: 'Querying vector index and incident links for Stripe webhook idempotency context.'
+        },
+        Disconnected: {
+          title: 'Hindsight Service Disconnected',
+          desc: 'No live Hindsight server connected. Sample memories are shown in demo mode and changes do not save permanently.'
+        },
+        Empty: {
+          title: 'No Memories Found',
+          desc: 'This workspace has no retained QA memories yet. Run a test in AI Testing or stage a sample memory to begin.'
+        },
+        Error: {
+          title: 'Hindsight Query Error (Simulated 502)',
+          desc: 'Could not reach the Hindsight memory endpoint. Return to Sample Knowledge to continue the Stripe webhook demo.'
+        }
+      };
+
+      function setMemoryCenterState(stateName) {
+        const cfg = mcStateConfigs[stateName] || null;
+        if (cfg && statePanel && workspace) {
+          stateTitle.textContent = cfg.title;
+          stateDesc.textContent = cfg.desc;
+          statePanel.classList.remove('hidden');
+          workspace.classList.add('hidden');
+        } else if (statePanel && workspace) {
+          statePanel.classList.add('hidden');
+          workspace.classList.remove('hidden');
+        }
+        mcStateBtns.forEach((btn) => {
+          const isTarget = btn.getAttribute('data-mc-state') === stateName;
+          if (isTarget) {
+            btn.classList.add('bg-primary', 'text-on-primary');
+            btn.classList.remove('bg-surface-card', 'bg-surface', 'border', 'border-outline', 'text-running', 'text-warning', 'text-text-secondary', 'text-error');
+          } else {
+            btn.classList.remove('bg-primary', 'text-on-primary');
+            btn.classList.add('bg-surface-card', 'border', 'border-outline');
+            const st = btn.getAttribute('data-mc-state');
+            if (st === 'Loading') btn.classList.add('text-running');
+            else if (st === 'Disconnected') btn.classList.add('text-warning');
+            else if (st === 'Error') {
+              btn.classList.remove('bg-surface-card');
+              btn.classList.add('bg-surface', 'text-error');
+            } else btn.classList.add('text-text-secondary');
+          }
+        });
+      }
+
+      mcStateBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setMemoryCenterState(btn.getAttribute('data-mc-state')));
+      });
+      if (restoreBtn) restoreBtn.addEventListener('click', () => setMemoryCenterState('Success'));
+
+      // Category & Search Filtering + Dynamic Memory Store
+      const catButtons = document.querySelectorAll('.cat-btn');
+      const memoryList = document.getElementById('memory-list');
+      const memorySearch = document.getElementById('memory-search');
+      const globalSearch = document.getElementById('global-search');
+      const recentOpsList = document.getElementById('recent-ops-list');
+      const kpiTotal = document.getElementById('kpi-total-memories');
+      const kpiRecent = document.getElementById('kpi-recent-memories');
+      const kpiRetrieval = document.getElementById('kpi-retrieval-activity');
+      let activeCategory = 'all';
+
+      let totalMemoriesCount = 412;
+      let recentMemoriesCount = 24;
+      let retrievalCount = 18;
+      let nextMemNum = 413;
+
+      const detailMap = {
+        'MEM-412': {
+          memId: 'MEM-412',
+          category: 'Successful fixes',
+          id: 'MEM-412 · Successful fixes',
+          title: 'Enforce idempotency keys on Stripe webhook retries',
+          body: 'Deduplicating webhook events by event.id in Redis prevented duplicate order state mutations under concurrent delivery.',
+          reason: 'Concurrent Stripe webhook retry / duplicate event.id signature matches prior order-state race in QA-104.',
+          date: '2026-12-15 14:22 UTC',
+          confidence: '96% (High)',
+          source: 'QA-104 · TEST-209',
+          test: 'TEST-209 · Checkout Webhook',
+          bug: 'QA-104 · Signature Race',
+        },
+        'MEM-409': {
+          memId: 'MEM-409',
+          category: 'Repeated bugs',
+          id: 'MEM-409 · Repeated bugs',
+          title: 'Stale JWT token cached across 401 refresh interceptor',
+          body: 'Occurred 3 times across auth refactors when parallel requests trigger concurrent refresh calls without a mutex queue.',
+          reason: 'Parallel 401 refresh requests without a single-flight mutex match auth concurrency failure QA-103.',
+          date: '2026-12-14 09:40 UTC',
+          confidence: '92% (High)',
+          source: 'QA-103 · TEST-198',
+          test: 'TEST-198 · Auth JWT Refresh',
+          bug: 'QA-103 · Stale Token 401',
+        },
+        'MEM-405': {
+          memId: 'MEM-405',
+          category: 'Testing patterns',
+          id: 'MEM-405 · Testing patterns',
+          title: 'Always assert rate-limiter headers under burst concurrency',
+          body: 'Single-threaded sequential requests miss sliding-window drift; spawn 20+ parallel calls in Groq-generated scenarios.',
+          reason: 'Burst 429 rate-limit query matches parallel concurrency assertion pattern TEST-191.',
+          date: '2026-12-12 18:05 UTC',
+          confidence: '89% (High)',
+          source: 'TEST-191',
+          test: 'TEST-191 · Rate Limiter',
+          bug: 'No linked bug',
+        },
+        'MEM-398': {
+          memId: 'MEM-398',
+          category: 'Known issues',
+          id: 'MEM-398 · Known issues',
+          title: 'Sandboxed iframe storage throws SecurityError on opaque origin',
+          body: 'Wrap localStorage and sessionStorage reads in try/catch blocks across all client preview bundles.',
+          reason: 'Opaque origin storage exception matches sandboxed preview failure QA-097.',
+          date: '2026-12-10 11:15 UTC',
+          confidence: '94% (High)',
+          source: 'QA-097 · TEST-184',
+          test: 'TEST-184 · Preview Sandbox',
+          bug: 'QA-097 · Storage SecurityError',
+        },
+      };
+
+      function prependOpLog(opType, summary, toneClass) {
+        if (!recentOpsList) return;
+        const li = document.createElement('li');
+        li.className = 'p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center justify-between gap-gutter-sm';
+        const left = document.createElement('div');
+        left.className = 'flex flex-col gap-gutter-xs';
+        const top = document.createElement('span');
+        top.className = `font-mono text-mono-sm ${toneClass}`;
+        top.textContent = opType;
+        const sub = document.createElement('span');
+        sub.className = 'font-body text-body-sm text-text-secondary';
+        sub.textContent = summary;
+        left.appendChild(top);
+        left.appendChild(sub);
+        const time = document.createElement('span');
+        time.className = 'font-mono text-mono-sm text-text-secondary tabular-nums shrink-0';
+        time.textContent = 'Just now';
+        li.appendChild(left);
+        li.appendChild(time);
+        recentOpsList.prepend(li);
+        while (recentOpsList.children.length > 4) {
+          recentOpsList.removeChild(recentOpsList.lastElementChild);
+        }
+      }
+
+      function selectMemoryCard(item) {
+        const allItems = document.querySelectorAll('.memory-item');
+        allItems.forEach((el) => {
+          el.classList.remove('bg-surface-elevated', 'border-primary');
+          el.classList.add('bg-surface-secondary', 'border-outline');
+        });
+        item.classList.remove('bg-surface-secondary', 'border-outline');
+        item.classList.add('bg-surface-elevated', 'border-primary');
+
+        const data = detailMap[item.getAttribute('data-memory-id')];
+        if (data) {
+          document.getElementById('detail-id').textContent = data.id;
+          document.getElementById('detail-title').textContent = data.title;
+          document.getElementById('detail-body').textContent = data.body;
+          document.getElementById('detail-date').textContent = data.date;
+          document.getElementById('detail-confidence').textContent = data.confidence;
+          const sourceEl = document.getElementById('detail-source');
+          if (sourceEl) sourceEl.textContent = data.source || 'Sample Data';
+          const reasonEl = document.getElementById('detail-reason');
+          if (reasonEl) reasonEl.textContent = data.reason || 'Matched by keyword and category similarity in session demo.';
+          document.getElementById('detail-test').textContent = data.test;
+          document.getElementById('detail-bug').textContent = data.bug;
+        }
+      }
+
+      function bindMemoryItemClick(item) {
+        item.addEventListener('click', () => selectMemoryCard(item));
+      }
+
+      document.querySelectorAll('.memory-item').forEach(bindMemoryItemClick);
+
+      function filterMemories() {
+        const q = (memorySearch?.value || globalSearch?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.memory-item').forEach((item) => {
+          const cat = item.getAttribute('data-category');
+          const matchesCat = activeCategory === 'all' || cat === activeCategory;
+          const matchesQuery = !q || item.textContent.toLowerCase().includes(q);
+          item.hidden = !(matchesCat && matchesQuery);
+        });
+      }
+
+      catButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.getAttribute('data-category');
+          catButtons.forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'cat-btn px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary transition-colors duration-state-change'
+              : 'cat-btn px-gutter-md py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change';
+          });
+          filterMemories();
+        });
+      });
+
+      if (memorySearch) memorySearch.addEventListener('input', filterMemories);
+      if (globalSearch) globalSearch.addEventListener('input', filterMemories);
+
+      // --- Hindsight Simulated Loop: Retain, Recall, Reflect ---
+      const loopTabs = {
+        retain: { btn: document.getElementById('loop-tab-retain'), panel: document.getElementById('loop-panel-retain') },
+        recall: { btn: document.getElementById('loop-tab-recall'), panel: document.getElementById('loop-panel-recall') },
+        reflect: { btn: document.getElementById('loop-tab-reflect'), panel: document.getElementById('loop-panel-reflect') },
+      };
+
+      function switchLoopTab(target) {
+        Object.entries(loopTabs).forEach(([key, pair]) => {
+          const isTarget = key === target;
+          pair.panel.classList.toggle('hidden', !isTarget);
+          pair.btn.setAttribute('aria-selected', String(isTarget));
+          pair.btn.className = isTarget
+            ? 'loop-tab-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary'
+            : 'loop-tab-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+        });
+      }
+
+      loopTabs.retain.btn.addEventListener('click', () => switchLoopTab('retain'));
+      loopTabs.recall.btn.addEventListener('click', () => { switchLoopTab('recall'); runRecall(); });
+      loopTabs.reflect.btn.addEventListener('click', () => { switchLoopTab('reflect'); runReflect(); });
+
+      // 1. RETAIN
+      const retainForm = document.getElementById('retain-form');
+      const retainTitleInput = document.getElementById('retain-title');
+      const retainCategorySelect = document.getElementById('retain-category');
+      const retainBodyInput = document.getElementById('retain-body');
+      const retainStatusBadge = document.getElementById('retain-status-badge');
+      const retainResultText = document.getElementById('retain-result-text');
+      const retainNextStep = document.getElementById('retain-next-step');
+      const retainNewId = document.getElementById('retain-new-id');
+      const gotoRecallBtn = document.getElementById('goto-recall-btn');
+
+      retainForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = retainTitleInput.value.trim();
+        const body = retainBodyInput.value.trim();
+        const category = retainCategorySelect.value;
+        if (!title || !body) return;
+
+        const memId = `MEM-${nextMemNum++}`;
+        const entry = {
+          memId,
+          category,
+          id: `${memId} · ${category}`,
+          title,
+          body,
+          date: 'Session only (resets on reload)',
+          confidence: '95% (High)',
+          source: 'Session Demo',
+          test: 'DEMO-SESSION',
+          bug: 'Staged in Browser',
+        };
+        detailMap[memId] = entry;
+
+        // Prepend to Knowledge Explorer
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-memory-id', memId);
+        btn.setAttribute('data-category', category);
+        btn.className = 'memory-item text-left p-gutter-md rounded bg-surface-secondary border border-outline hover:border-primary flex flex-col gap-gutter-xs transition-colors duration-state-change';
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-gutter-sm w-full">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary tabular-nums shrink-0">Session</span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary"></p>
+          <div class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+            <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-outline text-success">
+              <span data-design-text-token="label-md" class="font-label text-label-md"></span>
+            </span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">${memId} · Session Demo</span>
+          </div>
+        `;
+        btn.querySelector('[data-design-text-token="title-md"]').textContent = title;
+        btn.querySelector('[data-design-text-token="body-sm"]').textContent = body;
+        btn.querySelector('[data-design-text-token="label-md"]').textContent = category;
+        bindMemoryItemClick(btn);
+        memoryList.prepend(btn);
+        selectMemoryCard(btn);
+        filterMemories();
+
+        // Update KPIs & log
+        totalMemoriesCount += 1;
+        recentMemoriesCount += 1;
+        if (kpiTotal) kpiTotal.textContent = String(totalMemoriesCount);
+        if (kpiRecent) kpiRecent.textContent = String(recentMemoriesCount);
+        prependOpLog(`RETAIN · ${memId}`, `${title} (session only)`, 'text-success');
+
+        try {
+          sessionStorage.setItem('autopilot_qa_last_retained', JSON.stringify(entry));
+        } catch (err) {}
+
+        retainStatusBadge.textContent = 'Staged (Session)';
+        retainStatusBadge.className = 'font-mono text-mono-sm text-success';
+        retainResultText.textContent = `Staged "${title}" in category "${category}" for this session only (not saved permanently).`;
+        retainNewId.textContent = `${memId} staged (session only)`;
+        retainNextStep.classList.remove('hidden');
+
+        // Pre-populate recall query with keywords from the retained memory
+        document.getElementById('recall-query-input').value = title.split(/\s+/).slice(0, 4).join(' ');
+      });
+
+      if (gotoRecallBtn) {
+        gotoRecallBtn.addEventListener('click', () => {
+          switchLoopTab('recall');
+          runRecall();
+        });
+      }
+
+      // 2. RECALL
+      const recallQueryInput = document.getElementById('recall-query-input');
+      const runRecallBtn = document.getElementById('run-recall-btn');
+      const recallResultsList = document.getElementById('recall-results-list');
+      const gotoReflectBtn = document.getElementById('goto-reflect-btn');
+      let lastRecalled = [];
+
+      function scoreMemory(entry, query) {
+        const terms = query.toLowerCase().split(/\W+/).filter((t) => t.length > 2);
+        if (terms.length === 0) return 0.75;
+        const hay = `${entry.title} ${entry.body} ${entry.category}`.toLowerCase();
+        let hits = 0;
+        terms.forEach((t) => { if (hay.includes(t)) hits += 1; });
+        return hits === 0 ? 0 : Math.min(0.96, 0.62 + (hits / terms.length) * 0.34);
+      }
+
+      function runRecall() {
+        const query = (recallQueryInput.value || '').trim() || 'webhook retry idempotency';
+        const scored = Object.values(detailMap)
+          .map((entry) => ({ entry, score: scoreMemory(entry, query) }))
+          .filter((r) => r.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+
+        lastRecalled = scored.length > 0 ? scored : [{ entry: detailMap['MEM-412'], score: 0.96 }];
+        retrievalCount += 1;
+        if (kpiRetrieval) kpiRetrieval.textContent = String(retrievalCount);
+        prependOpLog('RECALL · Query', `"${query}" (${lastRecalled.length} hits)`, 'text-secondary');
+
+        recallResultsList.innerHTML = '';
+        lastRecalled.forEach(({ entry, score }) => {
+          const card = document.createElement('div');
+          card.className = 'p-gutter-sm rounded bg-surface border border-outline flex items-start justify-between gap-gutter-sm';
+          const left = document.createElement('div');
+          left.className = 'flex flex-col gap-gutter-xs min-w-0';
+          const title = document.createElement('span');
+          title.className = 'font-label text-label-md text-on-surface';
+          title.textContent = `${entry.memId} · ${entry.title}`;
+          const source = document.createElement('span');
+          source.className = 'font-mono text-mono-sm text-secondary';
+          source.textContent = `Source: ${entry.source || entry.test || 'Sample'}`;
+          const reason = document.createElement('span');
+          reason.className = 'font-body text-body-sm text-on-surface';
+          reason.textContent = `Match reason: ${entry.reason || 'Matched query terms in session demo.'}`;
+          const desc = document.createElement('span');
+          desc.className = 'font-body text-body-sm text-text-secondary';
+          desc.textContent = entry.body;
+          left.appendChild(title);
+          left.appendChild(source);
+          left.appendChild(reason);
+          left.appendChild(desc);
+
+          const pct = document.createElement('span');
+          pct.className = 'font-mono text-mono-sm text-success shrink-0 tabular-nums';
+          pct.textContent = `${Math.round(score * 100)}% relevance`;
+
+          card.appendChild(left);
+          card.appendChild(pct);
+          recallResultsList.appendChild(card);
+        });
+      }
+
+      if (runRecallBtn) runRecallBtn.addEventListener('click', runRecall);
+      document.querySelectorAll('.recall-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          recallQueryInput.value = btn.getAttribute('data-recall-preset');
+          runRecall();
+        });
+      });
+      if (gotoReflectBtn) {
+        gotoReflectBtn.addEventListener('click', () => {
+          switchLoopTab('reflect');
+          runReflect();
+        });
+      }
+
+      // 3. REFLECT
+      const runReflectBtn = document.getElementById('run-reflect-btn');
+      const reflectImprovedText = document.getElementById('reflect-improved-text');
+      const reflectConfidenceBadge = document.getElementById('reflect-confidence-badge');
+      const reflectTaskLabel = document.getElementById('reflect-task-label');
+
+      function runReflect() {
+        if (lastRecalled.length === 0) runRecall();
+        const query = (recallQueryInput.value || 'webhook retry idempotency').trim();
+        reflectTaskLabel.textContent = `Regression plan for "${query}"`;
+
+        const top = lastRecalled[0];
+        const citations = lastRecalled.map(({ entry }) => `${entry.memId} (${entry.source || 'Sample'})`).join(', ');
+        reflectImprovedText.textContent =
+          `Informed by ${citations}: ` +
+          `1. Send 2 concurrent POST /api/webhook payloads with identical event.id. ` +
+          `2. Assert Redis SETNX idempotency lock prevents duplicate markPaid() writes. ` +
+          `3. Assert 429 Retry-After headers under burst concurrency.`;
+        reflectConfidenceBadge.textContent = `Source: ${top.entry.source || 'QA-104 · TEST-209'} · ${Math.round(top.score * 100)}% relevance`;
+        prependOpLog('REFLECT · Synthesis', `Applied ${lastRecalled.length} memories to QA plan`, 'text-info');
+      }
+
+      if (runReflectBtn) runReflectBtn.addEventListener('click', runReflect);
+    });
+  </script>
+
+
+</body></html>
