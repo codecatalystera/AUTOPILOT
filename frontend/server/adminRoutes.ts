@@ -341,7 +341,7 @@ export function registerAdminRoutes(
       return res.status(400).json({ error: "Invalid status value." });
     }
 
-    const target = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as DbUserRow | undefined;
+    const target = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as unknown as DbUserRow | undefined;
     if (!target) {
       return res.status(404).json({ error: "User not found." });
     }
@@ -381,7 +381,7 @@ export function registerAdminRoutes(
       ipAddress: req.ip || "",
     });
 
-    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as unknown as DbUserRow;
+    const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as unknown as unknown as DbUserRow;
     return res.json({ user: toSafeUserDTO(updated) });
   });
 
@@ -390,7 +390,7 @@ export function registerAdminRoutes(
     const targetId = String(req.params.id || "");
     const { confirmEmail } = (req.body || {}) as { confirmEmail?: string };
 
-    const target = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as DbUserRow | undefined;
+    const target = db.prepare("SELECT * FROM users WHERE id = ?").get(targetId) as unknown as DbUserRow | undefined;
     if (!target) {
       return res.status(404).json({ error: "User not found." });
     }
@@ -951,7 +951,7 @@ export function registerAdminRoutes(
   app.get("/api/admin/admins", (_req, res) => {
     const rows = db
       .prepare("SELECT * FROM users WHERE role = 'admin' AND admin_tier IS NOT NULL ORDER BY created_at ASC")
-      .all() as unknown as DbUserRow[];
+      .all() as unknown as unknown as DbUserRow[];
     res.json({
       admins: rows.map((r) => toSafeUserDTO(r)),
       maxAdmins: 2,
@@ -984,7 +984,7 @@ export function registerAdminRoutes(
       .prepare("SELECT id, email FROM users WHERE role = 'admin' AND email != ?")
       .all(PRIMARY_ADMIN_EMAIL) as Array<{ id: string; email: string }>;
 
-    const existing = db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail) as DbUserRow | undefined;
+    const existing = db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail) as unknown as DbUserRow | undefined;
     if (!existing && otherAdmins.length >= 1) {
       return res.status(409).json({
         error: "Maximum of 2 authorized administrator accounts reached. Demote existing secondary admin first.",
@@ -1018,7 +1018,7 @@ export function registerAdminRoutes(
       ipAddress: req.ip || "",
     });
 
-    const updated = db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail) as unknown as DbUserRow;
+    const updated = db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail) as unknown as unknown as DbUserRow;
     return res.status(201).json({ admin: toSafeUserDTO(updated) });
   });
 }
