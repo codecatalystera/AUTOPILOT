@@ -623,8 +623,8 @@ export function resolveSessionByRawToken(rawToken: string | undefined): Authenti
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
-    .get(tokenHash) as
-    | (unknown as DbUserRow & {
+    .get(tokenHash) as unknown as
+    | (DbUserRow & {
         session_id: string;
         is_admin_session: number;
         session_admin_tier: "Super Admin" | "Admin" | null;
