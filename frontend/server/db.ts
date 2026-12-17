@@ -624,7 +624,7 @@ export function resolveSessionByRawToken(rawToken: string | undefined): Authenti
        WHERE s.token_hash = ?`
     )
     .get(tokenHash) as
-    | (DbUserRow & {
+    | (unknown as DbUserRow & {
         session_id: string;
         is_admin_session: number;
         session_admin_tier: "Super Admin" | "Admin" | null;
