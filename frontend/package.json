@@ -38,5 +38,8 @@
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "@types/express": "^4.17.21"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
