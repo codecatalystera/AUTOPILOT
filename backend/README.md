@@ -23,6 +23,7 @@ Set your provider credentials in the local `.env` file. Never commit that file o
 | `HINDSIGHT_API_KEY` | Hindsight API key |
 | `HINDSIGHT_BASE_URL` | Hindsight API URL (default: `https://api.hindsight.ai`) |
 | `HINDSIGHT_BANK_ID` | Shared AUTOPILOT QA memory bank (default: `autopilot-qa`) |
+| `HINDSIGHT_AUTO_MEMORY` | Set to `true` to recall relevant memories before Groq analysis and retain each generated analysis (default: `false`) |
 
 ## Run and test
 
@@ -96,7 +97,7 @@ Generate an answer grounded in the bank:
 }
 ```
 
-All Hindsight calls are server-side. The bank ID is configured on the server and is not client-selectable. Initialize the bank before retain, recall, or reflect operations.
+All Hindsight calls are server-side. The bank ID is configured on the server and is not client-selectable. Initialize the bank before retain, recall, or reflect operations. Set `HINDSIGHT_AUTO_MEMORY=true` to enable best-effort recall before AI analysis and retention of generated analyses. If Hindsight is unavailable, Groq analysis continues without memory. Only enable this after confirming that scenarios do not contain secrets or sensitive data.
 
 ## Security and operational notes
 
