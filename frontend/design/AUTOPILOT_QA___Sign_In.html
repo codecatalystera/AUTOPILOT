@@ -1,0 +1,588 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — AUTOPILOT QA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c7e7e309bdd1df56===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0B1020',
+        'on-surface': '#F8FAFC',
+        'surface-secondary': '#101729',
+        'surface-sidebar': '#0D1424',
+        'surface-card': '#151F33',
+        'on-surface-card': '#F8FAFC',
+        'surface-elevated': '#1B2940',
+        'on-surface-elevated': '#F8FAFC',
+        'primary': '#8B5CF6',
+        'on-primary': '#0A0F1F',
+        'primary-container': '#23005C',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#0B1020',
+        'secondary-container': '#00363E',
+        'on-secondary-container': '#A2EEFF',
+        'text-secondary': '#94A3B8',
+        'text-muted': '#64748B',
+        'outline': '#263449',
+        'success': '#22C55E',
+        'on-success': '#0B1020',
+        'error': '#EF4444',
+        'on-error': '#0B1020',
+        'warning': '#F59E0B',
+        'on-warning': '#0B1020',
+        'running': '#38BDF8',
+        'on-running': '#0B1020',
+        'info': '#818CF8',
+        'on-info': '#0B1020',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <main class="min-h-screen flex flex-col items-center justify-center px-gutter-md py-gutter-xl bg-surface">
+    <div class="w-full max-w-md flex flex-col gap-gutter-lg">
+
+      <!-- Brand Identity -->
+      <header class="flex flex-col items-center text-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded bg-primary-container border border-primary flex items-center justify-center">
+          <i data-lucide="cpu" class="w-5 h-5 text-secondary" aria-hidden="true"></i>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tracking-tight">AUTOPILOT QA</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">AI-powered Quality Assurance workspace by CODE CATALYST</p>
+        </div>
+      </header>
+
+      <!-- Auth Card -->
+      <section class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-lg" aria-label="Authentication">
+        <!-- Mode Switcher -->
+        <div class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded bg-surface-secondary border border-outline" role="tablist" aria-label="Authentication mode">
+          <button id="tab-signin" type="button" role="tab" aria-selected="true" class="px-gutter-md py-gutter-xs rounded bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Sign In</span>
+          </button>
+          <button id="tab-signup" type="button" role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Create Account</span>
+          </button>
+        </div>
+
+        <!-- Inline Status Banner -->
+        <div id="auth-feedback" class="hidden p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center gap-gutter-sm" role="status" aria-live="polite">
+          <i id="auth-feedback-icon" data-lucide="check-circle-2" class="w-4 h-4 text-success shrink-0" aria-hidden="true"></i>
+          <span id="auth-feedback-text" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Signed in. Redirecting to Overview...</span>
+        </div>
+
+        <!-- Step 1: Credentials Form -->
+        <div id="credentials-step" class="flex flex-col gap-gutter-lg">
+          <form id="auth-form" class="flex flex-col gap-gutter-md" novalidate>
+            <!-- Full Name (Create Account only) -->
+            <div id="name-field-group" class="hidden flex flex-col gap-gutter-xs">
+              <label for="auth-name" class="text-on-surface">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Full Name</span>
+              </label>
+              <input id="auth-name" type="text" autocomplete="name" placeholder="Dhanraj" class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+            </div>
+
+            <!-- Email -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <label for="auth-email" class="text-on-surface">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Admin Email</span>
+                </label>
+                <span id="admin-email-badge" data-design-text-token="label-sm" class="font-label text-label-sm text-success">Verified Admin</span>
+              </div>
+              <input id="auth-email" type="email" autocomplete="email" value="dhanraj@codecatalyst.dev" placeholder="admin@codecatalyst.dev" required class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+              <p id="admin-email-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Separate admin emails require Google Authenticator verification on sign-in.</p>
+            </div>
+
+            <!-- Password -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <label for="auth-password" class="text-on-surface">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Password</span>
+                </label>
+                <button id="forgot-password-btn" type="button" class="text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Forgot password?</span>
+                </button>
+              </div>
+              <div class="relative flex items-center">
+                <input id="auth-password" type="password" autocomplete="current-password" value="CatalystQA#2026" placeholder="Enter your password" required class="w-full pl-gutter-md pr-10 py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+                <button id="toggle-password-btn" type="button" aria-label="Show password" class="absolute right-2 p-1 rounded text-text-secondary hover:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <i id="toggle-password-icon" data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Remember Session -->
+            <div id="remember-row" class="flex items-center justify-between gap-gutter-sm">
+              <label class="inline-flex items-center gap-gutter-xs cursor-pointer">
+                <input id="remember-checkbox" type="checkbox" checked class="rounded bg-surface-secondary border-outline text-primary focus:ring-primary focus:ring-offset-0">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Keep me signed in for 14 days</span>
+              </label>
+            </div>
+
+            <!-- Primary Action -->
+            <button id="submit-auth-btn" type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span id="submit-auth-label" data-design-text-token="label-lg" class="font-label text-label-lg">Continue to Authenticator</span>
+            </button>
+          </form>
+
+          <!-- Divider -->
+          <div class="flex items-center gap-gutter-sm">
+            <div class="flex-1 h-px bg-outline"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-text-secondary">OR CONTINUE WITH</span>
+            <div class="flex-1 h-px bg-outline"></div>
+          </div>
+
+          <!-- Developer SSO -->
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button id="sso-github-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-on-surface hover:bg-surface-elevated transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <i data-lucide="github" class="w-4 h-4 text-on-surface shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="font-label text-label-md">GitHub</span>
+            </button>
+            <button id="sso-google-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-on-surface hover:bg-surface-elevated transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <i data-lucide="shield-check" class="w-4 h-4 text-secondary shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Google SSO</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Google Authenticator 2FA & Registered Admins Count -->
+        <div id="totp-step" class="hidden flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline">
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Google Authenticator</span>
+              <span id="totp-email-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary truncate">dhanraj@codecatalyst.dev</span>
+            </div>
+            <button id="back-to-credentials-btn" type="button" class="px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Change Email</span>
+            </button>
+          </div>
+
+          <!-- QR Code Scan Card -->
+          <div class="p-gutter-md rounded bg-surface-secondary border border-outline flex flex-col sm:flex-row items-center gap-gutter-md">
+            <div class="p-gutter-sm rounded bg-on-surface shrink-0" aria-label="Google Authenticator QR Code">
+              <svg viewBox="0 0 21 21" class="w-24 h-24 text-surface" fill="currentColor" role="img" aria-label="QR Code for Google Authenticator">
+                <path d="M0,0 h7 v7 h-7 z M1,1 v5 h5 v-5 z M2,2 h3 v3 h-3 z"></path>
+                <path d="M14,0 h7 v7 h-7 z M15,1 v5 h5 v-5 z M16,2 h3 v3 h-3 z"></path>
+                <path d="M0,14 h7 v7 h-7 z M1,15 v5 h5 v-5 z M2,16 h3 v3 h-3 z"></path>
+                <rect x="8" y="0" width="1" height="1"></rect><rect x="10" y="0" width="2" height="1"></rect>
+                <rect x="9" y="1" width="1" height="2"></rect><rect x="12" y="1" width="1" height="2"></rect>
+                <rect x="8" y="3" width="2" height="1"></rect><rect x="11" y="3" width="2" height="1"></rect>
+                <rect x="9" y="5" width="3" height="1"></rect><rect x="8" y="6" width="1" height="1"></rect>
+                <rect x="0" y="8" width="2" height="1"></rect><rect x="3" y="8" width="2" height="1"></rect><rect x="6" y="8" width="3" height="1"></rect>
+                <rect x="10" y="8" width="2" height="1"></rect><rect x="14" y="8" width="2" height="1"></rect><rect x="18" y="8" width="3" height="1"></rect>
+                <rect x="1" y="9" width="2" height="2"></rect><rect x="5" y="9" width="1" height="2"></rect><rect x="8" y="9" width="2" height="2"></rect>
+                <rect x="12" y="9" width="3" height="1"></rect><rect x="16" y="9" width="2" height="2"></rect><rect x="20" y="9" width="1" height="2"></rect>
+                <rect x="0" y="11" width="1" height="2"></rect><rect x="3" y="11" width="3" height="1"></rect><rect x="7" y="11" width="2" height="2"></rect>
+                <rect x="11" y="11" width="2" height="2"></rect><rect x="15" y="11" width="2" height="1"></rect><rect x="19" y="11" width="2" height="2"></rect>
+                <rect x="8" y="14" width="2" height="2"></rect><rect x="11" y="14" width="3" height="1"></rect><rect x="16" y="14" width="2" height="2"></rect>
+                <rect x="9" y="16" width="2" height="2"></rect><rect x="13" y="16" width="2" height="2"></rect><rect x="19" y="16" width="2" height="2"></rect>
+                <rect x="8" y="18" width="1" height="3"></rect><rect x="11" y="18" width="2" height="2"></rect><rect x="15" y="18" width="3" height="1"></rect>
+                <rect x="10" y="20" width="2" height="1"></rect><rect x="14" y="20" width="2" height="1"></rect><rect x="18" y="20" width="3" height="1"></rect>
+              </svg>
+            </div>
+            <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Scan in Google Authenticator</span>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Open Google Authenticator and scan the QR code or enter the setup key below.</p>
+              <div class="flex items-center justify-between gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface border border-outline">
+                <span id="totp-secret-key" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary truncate">JBSW Y3DP EHPK 3PXP</span>
+                <button id="copy-secret-btn" type="button" class="text-text-secondary hover:text-on-surface shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                  <span id="copy-secret-label" data-design-text-token="label-sm" class="font-label text-label-sm">Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6-digit Code Input -->
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <label for="totp-code-input" class="text-on-surface">
+                <span data-design-text-token="label-md" class="font-label text-label-md">6-Digit Authenticator Code</span>
+              </label>
+              <button id="fill-demo-code-btn" type="button" class="text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Use Demo Code (482910)</span>
+              </button>
+            </div>
+            <input id="totp-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline font-mono text-title-lg text-on-surface tracking-widest text-center placeholder-text-muted tabular-nums focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          </div>
+
+          <!-- Registered Admins Count & Live Verification Summary -->
+          <div id="registered-admins-card" class="p-gutter-md rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs">
+                <i data-lucide="users" class="w-4 h-4 text-secondary shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Registered Admins</span>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-surface-elevated border border-outline text-secondary tabular-nums">
+                <span id="registered-admins-count" data-design-text-token="mono-sm" class="font-mono text-mono-sm">6 / 6 Verified</span>
+              </span>
+            </div>
+            <p id="totp-code-status" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Enter your 6-digit code to confirm admin access and view all registered admins.</p>
+            <div id="registered-admins-list" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-xs pt-gutter-xs border-t border-outline">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <button id="verify-totp-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span id="verify-totp-label" data-design-text-token="label-lg" class="font-label text-label-lg">Verify Code &amp; Enter Workspace</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Workspace Footer -->
+      <footer class="flex items-center justify-between px-gutter-xs text-text-secondary">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">v2.4.0 · Hindsight Ready</span>
+        <a href="../overview/OverviewDashboard.html" class="text-secondary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Enter Demo Workspace</span>
+        </a>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      const registeredAdmins = [
+        { name: 'Dhanraj', email: 'dhanraj@codecatalyst.dev', role: 'Integration Lead' },
+        { name: 'Bunny', email: 'bunny@codecatalyst.dev', role: 'Backend 1' },
+        { name: 'Prasad', email: 'prasad@codecatalyst.dev', role: 'Backend 2' },
+        { name: 'Vasathya', email: 'vasathya@codecatalyst.dev', role: 'Frontend 1' },
+        { name: 'Sahasra', email: 'sahasra@codecatalyst.dev', role: 'Frontend 2' },
+        { name: 'Karthik', email: 'karthik@codecatalyst.dev', role: 'QA & Testing' }
+      ];
+
+      const tabSignin = document.getElementById('tab-signin');
+      const tabSignup = document.getElementById('tab-signup');
+      const nameFieldGroup = document.getElementById('name-field-group');
+      const nameInput = document.getElementById('auth-name');
+      const rememberRow = document.getElementById('remember-row');
+      const submitLabel = document.getElementById('submit-auth-label');
+      const passwordInput = document.getElementById('auth-password');
+      const togglePasswordBtn = document.getElementById('toggle-password-btn');
+      const forgotBtn = document.getElementById('forgot-password-btn');
+      const feedback = document.getElementById('auth-feedback');
+      const feedbackText = document.getElementById('auth-feedback-text');
+      const authForm = document.getElementById('auth-form');
+      const emailInput = document.getElementById('auth-email');
+      const adminEmailBadge = document.getElementById('admin-email-badge');
+      const ssoGithub = document.getElementById('sso-github-btn');
+      const ssoGoogle = document.getElementById('sso-google-btn');
+
+      const credentialsStep = document.getElementById('credentials-step');
+      const totpStep = document.getElementById('totp-step');
+      const totpEmailLabel = document.getElementById('totp-email-label');
+      const backToCredsBtn = document.getElementById('back-to-credentials-btn');
+      const copySecretBtn = document.getElementById('copy-secret-btn');
+      const copySecretLabel = document.getElementById('copy-secret-label');
+      const totpSecretKey = document.getElementById('totp-secret-key');
+      const totpCodeInput = document.getElementById('totp-code-input');
+      const fillDemoCodeBtn = document.getElementById('fill-demo-code-btn');
+      const registeredAdminsCount = document.getElementById('registered-admins-count');
+      const totpCodeStatus = document.getElementById('totp-code-status');
+      const registeredAdminsList = document.getElementById('registered-admins-list');
+      const verifyTotpBtn = document.getElementById('verify-totp-btn');
+      const verifyTotpLabel = document.getElementById('verify-totp-label');
+
+      let mode = 'signin';
+      let pendingAdmin = registeredAdmins[0];
+      let pendingProvider = 'Credentials';
+
+      function isAdminEmail(email) {
+        return registeredAdmins.some((a) => a.email.toLowerCase() === email.toLowerCase());
+      }
+
+      function updateEmailBadge() {
+        const email = emailInput.value.trim();
+        if (!email || !email.includes('@')) {
+          adminEmailBadge.textContent = 'Enter Admin Email';
+          adminEmailBadge.className = 'font-label text-label-sm text-text-secondary';
+          return;
+        }
+        if (isAdminEmail(email)) {
+          adminEmailBadge.textContent = 'Verified Admin';
+          adminEmailBadge.className = 'font-label text-label-sm text-success';
+        } else if (mode === 'signup') {
+          adminEmailBadge.textContent = 'New Admin Email';
+          adminEmailBadge.className = 'font-label text-label-sm text-secondary';
+        } else {
+          adminEmailBadge.textContent = 'Unverified Email';
+          adminEmailBadge.className = 'font-label text-label-sm text-warning';
+        }
+      }
+
+      function renderRegisteredAdmins(highlightEmail) {
+        const total = registeredAdmins.length;
+        registeredAdminsCount.textContent = `${total} / ${total} Registered`;
+        registeredAdminsList.innerHTML = '';
+        registeredAdmins.forEach((admin) => {
+          const isCurrent = admin.email.toLowerCase() === (highlightEmail || '').toLowerCase();
+          const row = document.createElement('div');
+          row.className = `px-gutter-sm py-gutter-xs rounded border flex items-center justify-between gap-gutter-xs ${
+            isCurrent ? 'bg-surface-elevated border-primary' : 'bg-surface border-outline'
+          }`;
+          const info = document.createElement('div');
+          info.className = 'flex flex-col min-w-0';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'font-label text-label-sm text-on-surface truncate';
+          nameEl.textContent = admin.name;
+          const emailEl = document.createElement('span');
+          emailEl.className = 'font-mono text-mono-sm text-text-secondary truncate';
+          emailEl.textContent = admin.email;
+          info.appendChild(nameEl);
+          info.appendChild(emailEl);
+          const badge = document.createElement('span');
+          badge.className = 'font-label text-label-sm text-success shrink-0';
+          badge.textContent = isCurrent ? 'Active' : '2FA';
+          row.appendChild(info);
+          row.appendChild(badge);
+          registeredAdminsList.appendChild(row);
+        });
+      }
+
+      function updateTotpProgress() {
+        const digits = totpCodeInput.value.replace(/\D/g, '').slice(0, 6);
+        totpCodeInput.value = digits;
+        const total = registeredAdmins.length;
+        if (digits.length === 0) {
+          totpCodeStatus.textContent = `Enter your 6-digit code to confirm admin access (${total} admins registered).`;
+          totpCodeStatus.className = 'font-body text-body-sm text-text-secondary';
+        } else if (digits.length < 6) {
+          totpCodeStatus.textContent = `Entering code (${digits.length}/6 digits) — ${total} registered admins verified in directory.`;
+          totpCodeStatus.className = 'font-body text-body-sm text-secondary';
+        } else {
+          totpCodeStatus.textContent = `6-digit code ready. All ${total} registered admins confirmed.`;
+          totpCodeStatus.className = 'font-body text-body-sm text-success';
+        }
+      }
+
+      function openAuthenticatorStep(adminObj, providerLabel) {
+        pendingAdmin = adminObj;
+        pendingProvider = providerLabel;
+        totpEmailLabel.textContent = adminObj.email;
+        credentialsStep.classList.add('hidden');
+        totpStep.classList.remove('hidden');
+        feedback.classList.add('hidden');
+        totpCodeInput.value = '';
+        renderRegisteredAdmins(adminObj.email);
+        updateTotpProgress();
+        totpCodeInput.focus();
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        const isSignup = mode === 'signup';
+        tabSignin.setAttribute('aria-selected', String(!isSignup));
+        tabSignup.setAttribute('aria-selected', String(isSignup));
+
+        tabSignin.classList.toggle('bg-surface-elevated', !isSignup);
+        tabSignin.classList.toggle('text-on-surface', !isSignup);
+        tabSignin.classList.toggle('border', !isSignup);
+        tabSignin.classList.toggle('border-outline', !isSignup);
+        tabSignin.classList.toggle('text-text-secondary', isSignup);
+
+        tabSignup.classList.toggle('bg-surface-elevated', isSignup);
+        tabSignup.classList.toggle('text-on-surface', isSignup);
+        tabSignup.classList.toggle('border', isSignup);
+        tabSignup.classList.toggle('border-outline', isSignup);
+        tabSignup.classList.toggle('text-text-secondary', !isSignup);
+
+        nameFieldGroup.classList.toggle('hidden', !isSignup);
+        rememberRow.classList.toggle('hidden', isSignup);
+        submitLabel.textContent = isSignup ? 'Register Admin & Scan QR' : 'Continue to Authenticator';
+        feedback.classList.add('hidden');
+        totpStep.classList.add('hidden');
+        credentialsStep.classList.remove('hidden');
+        updateEmailBadge();
+      }
+
+      tabSignin.addEventListener('click', () => setMode('signin'));
+      tabSignup.addEventListener('click', () => setMode('signup'));
+      emailInput.addEventListener('input', updateEmailBadge);
+
+      togglePasswordBtn.addEventListener('click', () => {
+        const isHidden = passwordInput.type === 'password';
+        passwordInput.type = isHidden ? 'text' : 'password';
+        togglePasswordBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      });
+
+      forgotBtn.addEventListener('click', () => {
+        const email = emailInput.value.trim() || 'your admin email';
+        feedbackText.textContent = `Password reset link prepared for ${email}.`;
+        feedback.classList.remove('hidden');
+      });
+
+      backToCredsBtn.addEventListener('click', () => {
+        totpStep.classList.add('hidden');
+        credentialsStep.classList.remove('hidden');
+        feedback.classList.add('hidden');
+      });
+
+      copySecretBtn.addEventListener('click', () => {
+        const key = totpSecretKey.textContent.replace(/\s+/g, '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(key).catch(() => {});
+        }
+        copySecretLabel.textContent = 'Copied';
+        setTimeout(() => { copySecretLabel.textContent = 'Copy'; }, 1500);
+      });
+
+      fillDemoCodeBtn.addEventListener('click', () => {
+        totpCodeInput.value = '482910';
+        updateTotpProgress();
+      });
+
+      totpCodeInput.addEventListener('input', updateTotpProgress);
+
+      function completeVerifiedLogin() {
+        const code = totpCodeInput.value.replace(/\D/g, '');
+        if (code.length !== 6) {
+          totpCodeStatus.textContent = 'Please enter a valid 6-digit Google Authenticator code.';
+          totpCodeStatus.className = 'font-body text-body-sm text-warning';
+          totpCodeInput.focus();
+          return;
+        }
+        try {
+          sessionStorage.setItem('autopilot_qa_user', JSON.stringify({
+            name: pendingAdmin.name,
+            email: pendingAdmin.email,
+            provider: pendingProvider,
+            totpVerified: true,
+            registeredAdmins: registeredAdmins.length,
+            signedInAt: Date.now()
+          }));
+        } catch (e) {}
+        verifyTotpLabel.textContent = 'Verified · Entering Workspace...';
+        feedbackText.textContent = `${pendingAdmin.email} verified (${registeredAdmins.length} registered admins). Redirecting...`;
+        feedback.classList.remove('hidden');
+        setTimeout(() => {
+          window.location.href = '../overview/OverviewDashboard.html';
+        }, 250);
+      }
+
+      verifyTotpBtn.addEventListener('click', completeVerifiedLogin);
+      totpCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          completeVerifiedLogin();
+        }
+      });
+
+      authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        const pwd = passwordInput.value;
+        if (!email || !email.includes('@')) {
+          feedbackText.textContent = 'Please enter a valid admin email address.';
+          feedback.classList.remove('hidden');
+          emailInput.focus();
+          return;
+        }
+        if (!pwd || pwd.length < 4) {
+          feedbackText.textContent = 'Please enter your password (at least 4 characters).';
+          feedback.classList.remove('hidden');
+          passwordInput.focus();
+          return;
+        }
+        let admin = registeredAdmins.find((a) => a.email.toLowerCase() === email.toLowerCase());
+        if (!admin) {
+          if (mode === 'signup') {
+            const nameVal = (nameInput.value || '').trim() || email.split('@')[0];
+            admin = { name: nameVal, email, role: 'Admin' };
+            registeredAdmins.push(admin);
+          } else {
+            feedbackText.textContent = 'Email is not in the verified admin list. Use a registered admin email or switch to Create Account.';
+            feedback.classList.remove('hidden');
+            emailInput.focus();
+            return;
+          }
+        }
+        openAuthenticatorStep(admin, mode === 'signup' ? 'New Admin Registration' : 'Admin Credentials');
+      });
+
+      ssoGithub.addEventListener('click', () => {
+        const email = emailInput.value.trim();
+        const admin = registeredAdmins.find((a) => a.email.toLowerCase() === email.toLowerCase()) || registeredAdmins[0];
+        openAuthenticatorStep(admin, 'GitHub SSO');
+      });
+
+      ssoGoogle.addEventListener('click', () => {
+        const email = emailInput.value.trim();
+        const admin = registeredAdmins.find((a) => a.email.toLowerCase() === email.toLowerCase()) || registeredAdmins[0];
+        openAuthenticatorStep(admin, 'Google SSO');
+      });
+
+      updateEmailBadge();
+    });
+  </script>
+
+
+</body></html>
