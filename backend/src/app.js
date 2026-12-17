@@ -1,5 +1,6 @@
 import express from "express";
 import healthRoutes from "./routes/health.routes.js";
+import memoryRoutes from "./routes/memory.routes.js";
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.get("/", (_req, res) => {
 });
 
 app.use("/api/health", healthRoutes);
+app.use("/api/memory", memoryRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
