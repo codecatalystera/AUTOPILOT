@@ -6,12 +6,6 @@ import {
 
 const router = express.Router();
 
-function getBankId(req) {
-  return typeof req.body?.bankId === "string" && req.body.bankId.trim()
-    ? req.body.bankId.trim()
-    : getHindsightBankId();
-}
-
 function handleHindsightError(res, error) {
   console.error("Hindsight request failed:", error);
 
@@ -30,9 +24,15 @@ function handleHindsightError(res, error) {
   });
 }
 
-// Create the AUTOPILOT QA memory bank once before using retain/recall/reflect.
-router.post("/bank", async (req, res) => {
-  const bankId = getBankId(req);
+// This service uses one server-configured bank. Do not let clients select
+// arbitrary bank IDs using request bodies.
+function getBankId() {
+  return getHindsightBankId();
+}
+
+// Create or update the configured AUTOPILOT QA memory bank.
+router.post("/bank", async (_req, res) => {
+  const bankId = getBankId();
 
   try {
     const bank = await getHindsightClient().createBank(bankId, {
@@ -42,7 +42,7 @@ router.post("/bank", async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: "Hindsight memory bank created",
+      message: "Hindsight memory bank is ready",
       bank
     });
   } catch (error) {
@@ -61,6 +61,13 @@ router.post("/retain", async (req, res) => {
     });
   }
 
+  if (content.length > 20000) {
+    return res.status(400).json({
+      success: false,
+      message: "content must not exceed 20000 characters"
+    });
+  }
+
   try {
     const options = { async: false };
     if (typeof context === "string" && context.trim()) {
@@ -70,21 +77,21 @@ router.post("/retain", async (req, res) => {
       options.metadata = metadata;
     }
 
-    await getHindsightClient().retain(getBankId(req), content.trim(), options);
+    await getHindsightClient().retain(getBankId(), content.trim(), options);
 
     res.status(200).json({
       success: true,
       message: "Memory retained",
-      bankId: getBankId(req)
+      bankId: getBankId()
     });
   } catch (error) {
     handleHindsightError(res, error);
   }
 });
 
-// Retrieve memories relevant to a testing question.
+// Retrieve memories using the SDK's documented token-budget option.
 router.post("/recall", async (req, res) => {
-  const { query, limit } = req.body || {};
+  const { query, maxTokens } = req.body || {};
 
   if (typeof query !== "string" || !query.trim()) {
     return res.status(400).json({
@@ -93,22 +100,28 @@ router.post("/recall", async (req, res) => {
     });
   }
 
-  try {
-    const options = {};
-    if (Number.isInteger(limit)) {
-      options.limit = Math.min(Math.max(limit, 1), 20);
+  const options = {};
+  if (maxTokens !== undefined) {
+    if (!Number.isInteger(maxTokens) || maxTokens < 256 || maxTokens > 8192) {
+      return res.status(400).json({
+        success: false,
+        message: "maxTokens must be an integer between 256 and 8192"
+      });
     }
+    options.maxTokens = maxTokens;
+  }
 
+  try {
     const result = await getHindsightClient().recall(
-      getBankId(req),
+      getBankId(),
       query.trim(),
       options
     );
 
     res.status(200).json({
       success: true,
-      bankId: getBankId(req),
-      memories: result.results || []
+      bankId: getBankId(),
+      memories: Array.isArray(result?.results) ? result.results : []
     });
   } catch (error) {
     handleHindsightError(res, error);
@@ -133,16 +146,16 @@ router.post("/reflect", async (req, res) => {
     }
 
     const result = await getHindsightClient().reflect(
-      getBankId(req),
+      getBankId(),
       query.trim(),
       options
     );
 
     res.status(200).json({
       success: true,
-      bankId: getBankId(req),
-      answer: result.text,
-      basedOn: result.based_on || []
+      bankId: getBankId(),
+      answer: typeof result?.text === "string" ? result.text : "",
+      basedOn: Array.isArray(result?.based_on) ? result.based_on : []
     });
   } catch (error) {
     handleHindsightError(res, error);
