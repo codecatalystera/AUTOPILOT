@@ -433,6 +433,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setIsAuthenticated(true);
       setSessionExpiresAt(data.expiresAt || null);
       setCurrentUser(mapped);
+
+      // OAuth callbacks run in a popup. Restore the workspace route here as
+      // well as the session so the parent tab never needs a manual refresh.
+      const savedLast = safeReadStorage<PageId | null>(LAST_WORKSPACE_KEY, null);
+      const defaultHome: PageId = isAdmin ? "admin-overview" : "ai-testing";
+      const target: PageId =
+        savedLast &&
+        savedLast !== "sign-in" &&
+        savedLast !== "unauthorized" &&
+        (!ADMIN_ONLY_PAGES.includes(savedLast) || isAdmin)
+          ? savedLast
+          : defaultHome;
+      applyGuardedNavigation(target, undefined, { authenticated: true, isAdmin });
       return true;
     } catch {
       return false;
