@@ -39,6 +39,7 @@ router.post("/analyze", async (req, res, next) => {
       });
     }
 
+    const groq = getGroqClient();
     const autoMemoryEnabled = process.env.HINDSIGHT_AUTO_MEMORY === "true";
     let memoryContext = "";
     let memoryUsed = false;
@@ -57,8 +58,6 @@ router.post("/analyze", async (req, res, next) => {
         console.warn("Hindsight recall skipped:", error.message);
       }
     }
-
-    const groq = getGroqClient();
 
     const completion = await groq.chat.completions.create({
       model: GROQ_MODEL,
