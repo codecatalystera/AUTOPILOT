@@ -229,7 +229,7 @@ async function startServer() {
     res: express.Response,
     operation: "retain" | "recall" | "reflect"
   ) => {
-    const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\\/$/, "");
+    const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
     const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
     const auth = getAuthFromRequest(req);
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
