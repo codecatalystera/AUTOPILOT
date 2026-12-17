@@ -19,7 +19,6 @@ import {
 import { ShellLayout } from "../components/ShellLayout";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { MemoryCategory, MemoryNode } from "../types";
-import { MISSING_BACKEND_CAPABILITIES } from "../utils/codeRunner";
 import { scoreMemoryAgainstQuery } from "../utils/hindsightEngine";
 
 type MemoryCenterState = "Success" | "Loading" | "Disconnected" | "Empty" | "Error";
@@ -51,12 +50,41 @@ function categoryTagTone(cat: MemoryCategory): string {
   }
 }
 
-function scoreMemory(entry: MemoryNode, query: string): number {
-  const clean = query.trim();
-  if (!clean) return 0.75;
-  return scoreMemoryAgainstQuery(entry, clean).score;
+function mapHindsightMemory(raw: unknown, index: number): MemoryNode {
+  const item = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata as Record<string, unknown> : {};
+  const body = String(item.text || item.content || item.memory || JSON.stringify(raw));
+  const dateValue = item.created_at || item.createdAt || metadata.retainedAt || Date.now();
+  const parsed = new Date(dateValue as string | number);
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const categoryNames: MemoryCategory[] = ["Previous test results", "Repeated bugs", "Known issues", "Successful fixes", "Application behaviour", "Testing patterns", "Developer observations"];
+  const rawCategory = metadata.category;
+  const category = categoryNames.includes(rawCategory as MemoryCategory) ? rawCategory as MemoryCategory : "Developer observations";
+  const verified = metadata.verified === true;
+  return {
+    memId: String(metadata.memId || item.id || item.memory_id || ("HINDSIGHT-" + (index + 1))),
+    category, title: String(metadata.title || body.slice(0, 96)), body,
+    fix: typeof metadata.fix === "string" ? metadata.fix : undefined,
+    reason: verified ? "Developer-confirmed verified fix" : "Hindsight workspace memory",
+    date: date.toISOString().replace("T", " ").slice(0, 19) + " UTC",
+    shortDate: date.toLocaleDateString(), confidence: verified ? "Verified" : "Unverified",
+    relevance: typeof item.score === "number" ? String(Math.round(item.score * 100)) + "%" : "Hindsight",
+    source: String(metadata.source || "Hindsight Memory Center"),
+    test: String(metadata.test || "Not specified"), bug: String(metadata.bug || "Not specified"),
+    recalls: 1, verified, projectId: typeof metadata.projectId === "string" ? metadata.projectId : undefined,
+  };
 }
 
+async function hindsightRequest(operation: "retain" | "recall" | "reflect", payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await fetch("/api/hindsight/" + operation, {
+    method: "POST", credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : ("Hindsight " + operation + " failed (" + response.status + ")"));
+  return data;
+}
 export function MemoryCenterPage() {
   const {
     memories,
@@ -111,96 +139,60 @@ export function MemoryCenterPage() {
   const [localSearch, setLocalSearch] = useState("");
   const [selectedMemId, setSelectedMemId] = useState<string>(memories[0]?.memId || "");
 
-  const runRecall = (queryOverride?: string) => {
+  const runRecall = async (queryOverride?: string): Promise<Array<{ entry: MemoryNode; score: number }>> => {
     const q = (queryOverride ?? recallQuery).trim();
-    if (!q) {
+    if (!q) { setRecalledList([]); setRecallNotice("Enter a search query to recall memories."); return []; }
+    try {
+      const data = await hindsightRequest("recall", { query: q, projectId: activeProject.id });
+      const raw = Array.isArray(data.memories) ? data.memories : [];
+      const scored = raw.slice(0, 5).map((item, index) => {
+        const entry = mapHindsightMemory(item, index);
+        const score = item && typeof item === "object" && typeof (item as Record<string, unknown>).score === "number" ? Number((item as Record<string, unknown>).score) : 0.8;
+        return { entry, score: Math.max(0, Math.min(1, score)) };
+      });
+      setRecalledList(scored);
+      setRecallNotice(scored.length ? ("Retrieved " + scored.length + " item(s) from Hindsight for " + currentUser.email + " / " + activeProject.id + ".") : ("No matching memories in the Hindsight bank for " + activeProject.name + "."));
+      if (scored.length) incrementRetrieval(q, scored.length, scored.map((item) => item.entry.memId));
+      addMemoryOp("RECALL · Hindsight", scored.length + " result(s) · " + activeProject.id, "text-info");
+      return scored;
+    } catch (error) {
       setRecalledList([]);
-      setRecallNotice("Enter a search query to recall memories.");
+      setRecallNotice(error instanceof Error ? error.message : "Hindsight recall failed.");
       return [];
     }
-
-    const scored = memories
-      .map((entry) => ({ entry, score: scoreMemory(entry, q) }))
-      .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3);
-
-    setRecalledList(scored);
-    setRecallNotice(
-      scored.length > 0
-        ? `Matched ${scored.length} item(s) in isolated (${currentUser.email} / ${activeProject.id}) storage. Remote recall endpoint (${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint}) is not implemented on the backend.`
-        : `No matching memories in ${activeProject.name}. Remote recall endpoint (${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint}) is also not implemented on the backend.`
-    );
-
-    if (scored.length > 0) {
-      incrementRetrieval(
-        q,
-        scored.length,
-        scored.map((r) => r.entry.memId)
-      );
-    }
-    return scored;
   };
 
-  const runReflect = (resultsInput?: Array<{ entry: MemoryNode; score: number }>) => {
-    const list =
-      resultsInput && resultsInput.length > 0
-        ? resultsInput
-        : recalledList.length > 0
-        ? recalledList
-        : runRecall();
+  const runReflect = async (_resultsInput?: Array<{ entry: MemoryNode; score: number }>) => {
     const q = recallQuery.trim() || "regression verification";
-    setReflectTask(`Regression plan for "${q}"`);
-    if (list.length === 0) {
-      setReflectText("No scoped Hindsight memories matched this query yet.");
-      setReflectSource("Source: None");
-      return;
+    setReflectTask("Regression plan for \"" + q + "\"");
+    try {
+      const data = await hindsightRequest("reflect", { query: q, projectId: activeProject.id, context: "AUTOPILOT QA project " + activeProject.id + "; developer-confirmed fixes and observations only." });
+      setReflectText(typeof data.answer === "string" && data.answer.trim() ? data.answer : "Hindsight returned no synthesis text for this query.");
+      const basedOn = Array.isArray(data.basedOn) ? data.basedOn : [];
+      setReflectSource("Hindsight · " + basedOn.length + " source reference(s) · " + activeProject.id);
+      addMemoryOp("REFLECT · Hindsight", "Synthesis completed · " + activeProject.id, "text-info");
+    } catch (error) {
+      setReflectText(error instanceof Error ? error.message : "Hindsight reflect failed.");
+      setReflectSource("Source: Hindsight unavailable");
     }
-    const top = list[0];
-    const citations = list
-      .map(({ entry }) => `${entry.memId} (${entry.source}, ${entry.shortDate})`)
-      .join(", ");
-    const synthesizedSteps = list
-      .map(
-        ({ entry }, idx) =>
-          `${idx + 1}. [${entry.memId} · ${entry.verified ? "Verified Fix" : "Suggested Pattern"}] ${
-            entry.fix || entry.body
-          } (verify against ${entry.test})`
-      )
-      .join(" ");
-    setReflectText(`Informed by ${citations}: ${synthesizedSteps}`);
-    setReflectSource(`Source: ${top.entry.source} · ${top.entry.date}`);
-    addMemoryOp("REFLECT · Scope", `Applied ${list.length} memories in ${activeProject.id}`, "text-info");
   };
 
-  const handleRetainSubmit = (e: React.FormEvent) => {
+  const handleRetainSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!retainTitle.trim() || !retainBody.trim()) {
-      setRetainValidationError("Summary title and observation/fix details are both required.");
-      return;
-    }
+    if (!retainTitle.trim() || !retainBody.trim()) { setRetainValidationError("Summary title and observation/fix details are both required."); return; }
     setRetainValidationError(null);
-
-    const res = confirmSaveMemory({
-      origin: "Memory Center",
-      title: retainTitle.trim(),
-      body: retainBody.trim(),
-      category: verifiedByPassingRun ? "Successful fixes" : retainCategory,
-      fix: retainBody.trim(),
-      source: `Memory Center · ${activeProject.name}`,
-      verifiedByPassingRun,
-    });
-
-    setRetainNotice({
-      memId: res.memory.memId,
-      duplicate: res.duplicate,
-      verified: Boolean(res.memory.verified),
-      backendError: res.backendError,
-    });
-    setSelectedMemId(res.memory.memId);
-    setRecallQuery(retainTitle.trim().split(/\s+/).slice(0, 4).join(" "));
+    const source = "Memory Center · " + activeProject.name;
+    try {
+      await hindsightRequest("retain", { projectId: activeProject.id, title: retainTitle.trim(), body: retainBody.trim(), fix: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, source, verified: verifiedByPassingRun });
+      const res = confirmSaveMemory({ origin: "Memory Center", title: retainTitle.trim(), body: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, fix: retainBody.trim(), source, verifiedByPassingRun });
+      setRetainNotice({ memId: res.memory.memId, duplicate: res.duplicate, verified: Boolean(res.memory.verified), backendError: "Successfully retained in your isolated Hindsight workspace." });
+      setSelectedMemId(res.memory.memId);
+      setRecallQuery(retainTitle.trim().split(/\s+/).slice(0, 4).join(" "));
+      addMemoryOp("RETAIN · Hindsight", res.memory.memId + " · " + activeProject.id, "text-success");
+    } catch (error) {
+      setRetainNotice({ memId: "NOT-SAVED", duplicate: false, verified: false, backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was marked as saved." });
+    }
   };
-
   const filteredMemories = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();
     return memories.filter((m) => {
@@ -231,7 +223,7 @@ export function MemoryCenterPage() {
       case "Disconnected":
         return {
           title: "Backend Hindsight Service Not Connected",
-          desc: `Endpoints ${MISSING_BACKEND_CAPABILITIES.hindsightSave.endpoint} and ${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint} are not implemented on the Express backend yet. Memories remain scoped locally to (${currentUser.email}, ${activeProject.id}).`,
+          desc: "The authenticated Hindsight workspace service is unavailable. Check the backend URL and internal service configuration, then retry.",
           icon: Unplug,
           tone: "text-warning",
         };
@@ -245,7 +237,7 @@ export function MemoryCenterPage() {
       case "Error":
         return {
           title: "Hindsight Save/Recall Error",
-          desc: `Backend Hindsight API is unreachable or missing (${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint}).`,
+          desc: "The Hindsight request failed. Check the service connection and try again.",
           icon: AlertCircle,
           tone: "text-error",
         };
@@ -383,11 +375,11 @@ export function MemoryCenterPage() {
                 <Repeat className="w-4 h-4 text-warning" aria-hidden="true" />
               </header>
               <div className="flex items-baseline justify-between gap-gutter-sm">
-                <span className="font-headline text-headline-md text-warning">Local Scope</span>
-                <span className="font-label text-label-md text-text-secondary">API Missing</span>
+                <span className="font-headline text-headline-md text-on-surface">Hindsight</span>
+                <span className="font-label text-label-md text-success">Scoped Bank</span>
               </div>
               <p className="font-body text-body-sm text-text-secondary">
-                Needs /api/hindsight/* backend routes
+                Isolated by authenticated developer and project
               </p>
             </article>
           </section>
@@ -419,8 +411,8 @@ export function MemoryCenterPage() {
                       aria-selected={active}
                       onClick={() => {
                         setLoopTab(tab.id);
-                        if (tab.id === "recall") runRecall();
-                        if (tab.id === "reflect") runReflect();
+                        if (tab.id === "recall") void runRecall();
+                        if (tab.id === "reflect") void runReflect();
                       }}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded transition-colors ${
                         active
@@ -535,7 +527,7 @@ export function MemoryCenterPage() {
                               retainNotice.verified ? "Verified Fix" : "Unverified Note"
                             }).`}
                       </p>
-                      <p role="alert" className="font-body text-body-sm text-warning">
+                      <p role="status" className={`font-body text-body-sm ${retainNotice.memId === "NOT-SAVED" ? "text-error" : "text-success"}`}>
                         {retainNotice.backendError}
                       </p>
                       <div className="pt-gutter-xs border-t border-outline flex items-center justify-between gap-gutter-sm">
@@ -578,7 +570,7 @@ export function MemoryCenterPage() {
                       />
                       <button
                         type="button"
-                        onClick={() => runRecall()}
+                        onClick={() => void runRecall()}
                         className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 shrink-0"
                       >
                         <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -598,7 +590,7 @@ export function MemoryCenterPage() {
                         type="button"
                         onClick={() => {
                           setRecallQuery(preset.q);
-                          runRecall(preset.q);
+                          void runRecall(preset.q);
                         }}
                         className="px-gutter-sm py-0.5 rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface font-label text-label-sm"
                       >
@@ -690,7 +682,7 @@ export function MemoryCenterPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => runReflect()}
+                    onClick={() => void runReflect()}
                     className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 shrink-0"
                   >
                     <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1058,9 +1050,10 @@ export function MemoryCenterPage() {
                         type="button"
                         onClick={() => {
                           setRecallQuery(task.title);
-                          const matched = runRecall(task.title);
-                          setLoopTab("reflect");
-                          runReflect(matched);
+                          void runRecall(task.title).then((matched) => {
+                            setLoopTab("reflect");
+                            void runReflect(matched);
+                          });
                           window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                         className="font-label text-label-sm text-secondary hover:underline"
