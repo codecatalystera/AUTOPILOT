@@ -224,3 +224,59 @@ button:disabled { cursor: not-allowed; }
     transition-duration: .01ms !important;
   }
 }
+
+/* Refined navigation hierarchy and subtle interaction feedback. */
+.autopilot-nav-item {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 40px;
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.autopilot-nav-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: linear-gradient(105deg, rgba(139, 92, 246, .16), rgba(34, 211, 238, .055) 72%, transparent);
+  transition: opacity .22s ease;
+}
+.autopilot-nav-item:hover::before,
+.autopilot-nav-active::before { opacity: 1; }
+.autopilot-nav-item:hover { transform: translateX(2px); }
+.autopilot-nav-active {
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .12), 0 5px 18px rgba(76, 29, 149, .10);
+}
+.autopilot-nav-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #a78bfa, #22d3ee);
+  box-shadow: 0 0 12px rgba(34, 211, 238, .5);
+}
+aside nav div > span { user-select: none; }
+aside nav { animation: autopilot-nav-in .35s ease both; }
+@keyframes autopilot-nav-in {
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .autopilot-nav-item:hover { transform: none; }
+  aside nav { animation: none; }
+}
+
+
+/* Subtle depth on the persistent application chrome. */
+.bg-surface-sidebar {
+  background-image: linear-gradient(180deg, rgba(99, 102, 241, .055), transparent 34%), linear-gradient(90deg, rgba(15, 23, 42, .10), transparent);
+}
+header.sticky {
+  background-color: color-mix(in srgb, var(--color-surface-secondary) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
