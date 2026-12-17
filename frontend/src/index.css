@@ -259,7 +259,7 @@ button:disabled { cursor: not-allowed; }
   background: linear-gradient(180deg, #a78bfa, #22d3ee);
   box-shadow: 0 0 12px rgba(34, 211, 238, .5);
 }
-aside nav section > span { user-select: none; }
+aside nav div > span { user-select: none; }
 aside nav { animation: autopilot-nav-in .35s ease both; }
 @keyframes autopilot-nav-in {
   from { opacity: 0; transform: translateX(-5px); }
@@ -270,3 +270,13 @@ aside nav { animation: autopilot-nav-in .35s ease both; }
   aside nav { animation: none; }
 }
 
+
+/* Subtle depth on the persistent application chrome. */
+.bg-surface-sidebar {
+  background-image: linear-gradient(180deg, rgba(99, 102, 241, .055), transparent 34%), linear-gradient(90deg, rgba(15, 23, 42, .10), transparent);
+}
+header.sticky {
+  background-color: color-mix(in srgb, var(--color-surface-secondary) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
