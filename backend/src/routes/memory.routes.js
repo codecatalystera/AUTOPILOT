@@ -1,4 +1,5 @@
 import express from "express";
+import crypto from "node:crypto";
 import {
   getHindsightBankId,
   getHindsightClient
@@ -29,6 +30,128 @@ function handleHindsightError(res, error) {
 function getBankId() {
   return getHindsightBankId();
 }
+
+const scopedBanksReady = new Set();
+
+function requireInternalToken(req, res, next) {
+  const expected = process.env.AUTOPILOT_INTERNAL_API_KEY || "";
+  const supplied = req.get("x-autopilot-internal-key") || "";
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (
+    !expected ||
+    expectedBuffer.length !== suppliedBuffer.length ||
+    !crypto.timingSafeEqual(expectedBuffer, suppliedBuffer)
+  ) {
+    return res.status(401).json({ success: false, message: "Unauthorized internal request" });
+  }
+  next();
+}
+
+function getScopedBankId(userId, projectId) {
+  const digest = crypto.createHash("sha256")
+    .update(`${userId.trim()}::${projectId.trim()}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `autopilot-qa-${digest}`;
+}
+
+async function ensureScopedBank(bankId) {
+  if (scopedBanksReady.has(bankId)) return;
+  await getHindsightClient().createBank(bankId, {
+    name: "AUTOPILOT QA Workspace",
+    background: "Private long-term memory for one AUTOPILOT QA developer and project workspace."
+  });
+  scopedBanksReady.add(bankId);
+}
+
+function validateWorkspaceScope(req, res) {
+  const userId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+  const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+  if (!userId || userId.length > 160 || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
+    res.status(400).json({ success: false, message: "A valid user and project scope are required" });
+    return null;
+  }
+  return { userId, projectId, bankId: getScopedBankId(userId, projectId) };
+}
+
+// These workspace routes are server-to-server only. The frontend authenticates
+// the developer session and supplies the immutable account ID from that session.
+router.post("/workspace/retain", requireInternalToken, async (req, res) => {
+  const scope = validateWorkspaceScope(req, res);
+  if (!scope) return;
+  const { title, body, fix, category, source, test, bug, verified } = req.body || {};
+  if (typeof body !== "string" || !body.trim() || body.length > 20000) {
+    return res.status(400).json({ success: false, message: "A non-empty memory body (max 20000 characters) is required" });
+  }
+  const safeTitle = typeof title === "string" ? title.trim().slice(0, 160) : "Developer memory";
+  const content = [
+    `Title: ${safeTitle}`,
+    `Observation: ${body.trim()}`,
+    typeof fix === "string" && fix.trim() ? `Fix: ${fix.trim()}` : "",
+    `Verification: ${verified === true ? "Developer marked verified after a passing run" : "Unverified observation"}`
+  ].filter(Boolean).join("\n");
+  try {
+    await ensureScopedBank(scope.bankId);
+    await getHindsightClient().retain(scope.bankId, content, {
+      async: false,
+      context: `AUTOPILOT QA developer workspace. Project: ${scope.projectId}. Source: ${typeof source === "string" ? source.slice(0, 160) : "Memory Center"}.`,
+      metadata: {
+        ownerId: scope.userId,
+        projectId: scope.projectId,
+        title: safeTitle,
+        category: typeof category === "string" ? category.slice(0, 80) : "Developer observations",
+        source: typeof source === "string" ? source.slice(0, 160) : "Memory Center",
+        test: typeof test === "string" ? test.slice(0, 100) : "",
+        bug: typeof bug === "string" ? bug.slice(0, 100) : "",
+        verified: verified === true,
+        retainedAt: new Date().toISOString()
+      }
+    });
+    return res.status(200).json({ success: true, message: "Workspace memory retained in Hindsight", bankId: scope.bankId });
+  } catch (error) {
+    return handleHindsightError(res, error);
+  }
+});
+
+router.post("/workspace/recall", requireInternalToken, async (req, res) => {
+  const scope = validateWorkspaceScope(req, res);
+  if (!scope) return;
+  const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
+  if (!query) return res.status(400).json({ success: false, message: "query is required" });
+  try {
+    await ensureScopedBank(scope.bankId);
+    const result = await getHindsightClient().recall(scope.bankId, query, { maxTokens: 4096 });
+    return res.json({
+      success: true,
+      bankId: scope.bankId,
+      memories: Array.isArray(result?.results) ? result.results : []
+    });
+  } catch (error) {
+    return handleHindsightError(res, error);
+  }
+});
+
+router.post("/workspace/reflect", requireInternalToken, async (req, res) => {
+  const scope = validateWorkspaceScope(req, res);
+  if (!scope) return;
+  const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
+  if (!query) return res.status(400).json({ success: false, message: "query is required" });
+  try {
+    await ensureScopedBank(scope.bankId);
+    const result = await getHindsightClient().reflect(scope.bankId, query, {
+      context: `Use only memories from developer workspace project ${scope.projectId}.`
+    });
+    return res.json({
+      success: true,
+      bankId: scope.bankId,
+      answer: typeof result?.text === "string" ? result.text : "",
+      basedOn: Array.isArray(result?.based_on) ? result.based_on : []
+    });
+  } catch (error) {
+    return handleHindsightError(res, error);
+  }
+});
 
 // Create or update the configured AUTOPILOT QA memory bank.
 router.post("/bank", async (_req, res) => {

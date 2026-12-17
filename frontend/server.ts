@@ -7,7 +7,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
-import { getAuthFromRequest, registerAuthRoutes } from "./server/authRoutes.ts";
+import { getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
 import { recordAiRequestLog } from "./server/db.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -223,6 +223,49 @@ async function startServer() {
   });
 
   registerAuthRoutes(app, broadcastWs);
+
+  const proxyHindsightWorkspaceRequest = async (
+    req: express.Request,
+    res: express.Response,
+    operation: "retain" | "recall" | "reflect"
+  ) => {
+    const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
+    const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
+    const auth = getAuthFromRequest(req);
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+    if (!auth) return res.status(401).json({ success: false, message: "Authentication required" });
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
+      return res.status(400).json({ success: false, message: "A valid projectId is required" });
+    }
+    if (!backendUrl || !internalKey) {
+      return res.status(503).json({ success: false, message: "Hindsight workspace service is not configured" });
+    }
+    try {
+      const response = await fetch(`${backendUrl}/api/memory/workspace/${operation}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-autopilot-internal-key": internalKey
+        },
+        body: JSON.stringify({ ...req.body, userId: auth.user.id, projectId })
+      });
+      const payload = await response.json().catch(() => ({}));
+      return res.status(response.status).json(payload);
+    } catch (error) {
+      console.error("Hindsight workspace proxy failed:", error);
+      return res.status(502).json({ success: false, message: "Could not reach the Hindsight backend" });
+    }
+  };
+
+  app.post("/api/hindsight/retain", requireAuth, (req, res) =>
+    proxyHindsightWorkspaceRequest(req, res, "retain")
+  );
+  app.post("/api/hindsight/recall", requireAuth, (req, res) =>
+    proxyHindsightWorkspaceRequest(req, res, "recall")
+  );
+  app.post("/api/hindsight/reflect", requireAuth, (req, res) =>
+    proxyHindsightWorkspaceRequest(req, res, "reflect")
+  );
   registerAdminRoutes(app, () => wsClients.size);
 
   app.post("/api/ai/agent", async (req, res) => {
