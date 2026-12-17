@@ -43,31 +43,32 @@ interface NavItemDef {
   id: PageId;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  group: string;
   matchPages?: PageId[];
 }
 
 const DEVELOPER_NAV_ITEMS: NavItemDef[] = [
-  { id: "ai-testing", label: "AI Testing", icon: Sparkles },
-  { id: "test-generator", label: "Test Generator", icon: Wand2 },
-  { id: "test-history", label: "Test History", icon: History },
-  { id: "bug-intelligence", label: "Bug Intelligence", icon: Radar },
-  { id: "bug-reports", label: "Bug Reports", icon: Bug, matchPages: ["bug-reports", "bug-detail"] },
-  { id: "memory-center", label: "Memory Center", icon: Brain },
-  { id: "settings", label: "Profile & Settings", icon: Settings },
+  { id: "ai-testing", label: "AI Testing", icon: Sparkles, group: "BUILD & TEST" },
+  { id: "test-generator", label: "Test Generator", icon: Wand2, group: "BUILD & TEST" },
+  { id: "test-history", label: "Test History", icon: History, group: "BUILD & TEST" },
+  { id: "bug-intelligence", label: "Bug Intelligence", icon: Radar, group: "QUALITY INTELLIGENCE" },
+  { id: "bug-reports", label: "Bug Reports", icon: Bug, group: "QUALITY INTELLIGENCE", matchPages: ["bug-reports", "bug-detail"] },
+  { id: "memory-center", label: "Memory Center", icon: Brain, group: "QUALITY INTELLIGENCE" },
+  { id: "settings", label: "Profile & Settings", icon: Settings, group: "WORKSPACE" },
 ];
 
 const ADMIN_NAV_ITEMS: NavItemDef[] = [
-  { id: "admin-overview", label: "Admin Overview", icon: LayoutDashboard },
-  { id: "admin-users", label: "Users", icon: Users },
-  { id: "admin-registrations", label: "Registrations", icon: TrendingUp },
-  { id: "admin-hindsight", label: "Hindsight Memory", icon: Activity },
-  { id: "admin-ai-performance", label: "AI Performance", icon: Bot },
-  { id: "admin-feedback", label: "Feedback", icon: MessageSquare },
-  { id: "admin-health", label: "System Health", icon: HeartPulse },
-  { id: "admin-audit", label: "Audit Logs", icon: ScrollText },
-  { id: "admin-settings", label: "Admin Settings", icon: ShieldCheck },
-  { id: "overview", label: "QA Code Runner", icon: Terminal },
-  { id: "analytics", label: "Quality Coverage", icon: BarChart3 },
+  { id: "admin-overview", label: "Admin Overview", icon: LayoutDashboard, group: "CONTROL CENTER" },
+  { id: "admin-users", label: "Users", icon: Users, group: "PEOPLE & ACCESS" },
+  { id: "admin-registrations", label: "Registrations", icon: TrendingUp, group: "PEOPLE & ACCESS" },
+  { id: "admin-hindsight", label: "Hindsight Memory", icon: Activity, group: "AI & OBSERVABILITY" },
+  { id: "admin-ai-performance", label: "AI Performance", icon: Bot, group: "AI & OBSERVABILITY" },
+  { id: "admin-health", label: "System Health", icon: HeartPulse, group: "AI & OBSERVABILITY" },
+  { id: "admin-audit", label: "Audit Logs", icon: ScrollText, group: "GOVERNANCE" },
+  { id: "admin-feedback", label: "Feedback", icon: MessageSquare, group: "GOVERNANCE" },
+  { id: "admin-settings", label: "Admin Settings", icon: ShieldCheck, group: "GOVERNANCE" },
+  { id: "overview", label: "QA Code Runner", icon: Terminal, group: "DEVELOPER TOOLS" },
+  { id: "analytics", label: "Quality Coverage", icon: BarChart3, group: "DEVELOPER TOOLS" },
 ];
 
 export function ShellLayout({
@@ -137,10 +138,10 @@ export function ShellLayout({
         }}
         aria-current={isActive ? "page" : undefined}
         title={collapsed ? item.label : undefined}
-        className={`flex items-center justify-between px-gutter-md py-gutter-sm rounded transition-colors duration-state-change text-left w-full ${
+        className={`autopilot-nav-item flex items-center justify-between px-gutter-md py-gutter-sm rounded-lg text-left w-full border-l-2 ${
           isActive
-            ? "bg-surface-elevated text-on-surface border border-outline"
-            : "text-text-secondary hover:text-on-surface hover:bg-surface-card border border-transparent"
+            ? "autopilot-nav-active bg-surface-elevated text-on-surface border-y border-r border-y-outline border-r-outline border-l-secondary"
+            : "text-text-secondary hover:text-on-surface border-y border-r border-y-transparent border-r-transparent border-l-transparent"
         }`}
       >
         <span className="flex items-center gap-gutter-sm min-w-0">
@@ -161,6 +162,26 @@ export function ShellLayout({
         )}
       </button>
     );
+  };
+
+  const renderNavGroups = (items: NavItemDef[]) => {
+    const groups = items.reduce<Record<string, NavItemDef[]>>((result, item) => {
+      (result[item.group] ??= []).push(item);
+      return result;
+    }, {});
+
+    return Object.entries(groups).map(([group, groupItems]) => (
+      <section key={group} className="flex flex-col gap-1.5">
+        {!collapsed && (
+          <span className="px-gutter-md pt-2 pb-1 font-label text-[10px] font-semibold tracking-[0.16em] text-text-muted">
+            {group}
+          </span>
+        )}
+        <div className="flex flex-col gap-1">
+          {groupItems.map(renderNavButton)}
+        </div>
+      </section>
+    ));
   };
 
   return (
@@ -224,24 +245,14 @@ export function ShellLayout({
 
           {/* Admin Console Navigation (Verified Admins Only) */}
           {isAdminVerified && (
-            <nav className="p-gutter-sm flex flex-col gap-gutter-xs border-b border-outline" aria-label="Admin Console">
-              {!collapsed && (
-                <span className="px-gutter-md pt-1 pb-0.5 font-label text-label-sm text-secondary uppercase tracking-wider">
-                  Admin Console
-                </span>
-              )}
-              {ADMIN_NAV_ITEMS.map(renderNavButton)}
+            <nav className="p-gutter-sm flex flex-col gap-gutter-md border-b border-outline" aria-label="Admin Console">
+              {renderNavGroups(ADMIN_NAV_ITEMS)}
             </nav>
           )}
 
           {/* Developer QA Workspace Navigation */}
-          <nav className="p-gutter-sm flex flex-col gap-gutter-xs" aria-label="QA Workspace">
-            {!collapsed && isAdminVerified && (
-              <span className="px-gutter-md pt-1 pb-0.5 font-label text-label-sm text-text-muted uppercase tracking-wider">
-                Developer Workspace
-              </span>
-            )}
-            {DEVELOPER_NAV_ITEMS.map(renderNavButton)}
+          <nav className="p-gutter-sm flex flex-col gap-gutter-md" aria-label="QA Workspace">
+            {renderNavGroups(DEVELOPER_NAV_ITEMS)}
           </nav>
         </div>
 
