@@ -8,20 +8,37 @@ import {
 const router = express.Router();
 
 function handleHindsightError(res, error) {
-  console.error("Hindsight request failed:", error);
+  console.error("Hindsight request failed:", {
+    message: error?.message,
+    status: error?.status || error?.statusCode,
+    code: error?.code
+  });
 
-  const knownStatuses = [400, 401, 402, 403, 404];
-  const status = knownStatuses.includes(error?.status)
-    ? error.status
-    : error?.status === 503
+  const upstreamStatus = Number(error?.status || error?.statusCode);
+  const knownStatuses = [400, 401, 402, 403, 404, 409, 422];
+  const status = knownStatuses.includes(upstreamStatus)
+    ? upstreamStatus
+    : upstreamStatus === 503
       ? 503
       : 502;
+  const safeMessages = {
+    400: "Hindsight rejected the memory request. Check the query and memory details.",
+    401: "Hindsight API authentication failed. Check the configured API key.",
+    402: "Hindsight account quota or billing limit was reached.",
+    403: "Hindsight denied access to this memory bank.",
+    404: "The requested Hindsight bank or API resource was not found.",
+    409: "The Hindsight bank already exists or conflicts with the requested operation.",
+    422: "Hindsight could not validate the memory request.",
+    503: "Hindsight is temporarily unavailable."
+  };
 
   res.status(status).json({
     success: false,
     message: process.env.NODE_ENV === "production"
-      ? "Hindsight request failed"
-      : error.message || "Hindsight request failed"
+      ? (safeMessages[status] || "Could not complete the Hindsight request. Check backend logs.")
+      : error?.message || "Hindsight request failed",
+    code: typeof error?.code === "string" ? error.code : "HINDSIGHT_REQUEST_FAILED",
+    upstreamStatus: Number.isFinite(upstreamStatus) ? upstreamStatus : null
   });
 }
 
@@ -58,10 +75,21 @@ function getScopedBankId(userId, projectId) {
 
 async function ensureScopedBank(bankId) {
   if (scopedBanksReady.has(bankId)) return;
-  await getHindsightClient().createBank(bankId, {
-    name: "AUTOPILOT QA Workspace",
-    background: "Private long-term memory for one AUTOPILOT QA developer and project workspace."
-  });
+  try {
+    await getHindsightClient().createBank(bankId, {
+      name: "AUTOPILOT QA Workspace",
+      background: "Private long-term memory for one AUTOPILOT QA developer and project workspace."
+    });
+  } catch (error) {
+    // A Render restart clears this process cache while the persistent Hindsight
+    // bank remains. Treat an already-created bank as ready instead of failing
+    // every subsequent retain/recall/reflect request.
+    const status = Number(error?.status || error?.statusCode);
+    const message = String(error?.message || "").toLowerCase();
+    const alreadyExists = status === 409 || status === 422 ||
+      message.includes("already exists") || message.includes("bank exists");
+    if (!alreadyExists) throw error;
+  }
   scopedBanksReady.add(bankId);
 }
 
