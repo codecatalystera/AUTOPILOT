@@ -180,7 +180,7 @@ export function ShellLayout({
         <div className="flex flex-col gap-1">
           {groupItems.map(renderNavButton)}
         </div>
-      </section>
+      </div>
     ));
   };
 
