@@ -19,7 +19,6 @@ import {
 import { ShellLayout } from "../components/ShellLayout";
 import { useWorkspace } from "../context/WorkspaceContext";
 import { MemoryCategory, MemoryNode } from "../types";
-import { scoreMemoryAgainstQuery } from "../utils/hindsightEngine";
 
 type MemoryCenterState = "Success" | "Loading" | "Disconnected" | "Empty" | "Error";
 type LoopTab = "retain" | "recall" | "reflect";
@@ -536,7 +535,7 @@ export function MemoryCenterPage() {
                           type="button"
                           onClick={() => {
                             setLoopTab("recall");
-                            runRecall();
+                            void runRecall();
                           }}
                           className="font-label text-label-md text-secondary hover:underline"
                         >
@@ -614,7 +613,7 @@ export function MemoryCenterPage() {
                       type="button"
                       onClick={() => {
                         setLoopTab("reflect");
-                        runReflect();
+                        void runReflect();
                       }}
                       className="font-label text-label-md text-secondary hover:underline"
                     >
