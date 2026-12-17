@@ -1,0 +1,209 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-surface: #0B1020;
+  --color-on-surface: #F8FAFC;
+  --color-surface-secondary: #101729;
+  --color-surface-sidebar: #0D1424;
+  --color-surface-card: #151F33;
+  --color-on-surface-card: #F8FAFC;
+  --color-surface-elevated: #1B2940;
+  --color-on-surface-elevated: #F8FAFC;
+  --color-primary: #8B5CF6;
+  --color-on-primary: #0A0F1F;
+  --color-primary-container: #23005C;
+  --color-on-primary-container: #E9DDFF;
+  --color-secondary: #22D3EE;
+  --color-on-secondary: #0B1020;
+  --color-secondary-container: #00363E;
+  --color-on-secondary-container: #A2EEFF;
+  --color-text-secondary: #94A3B8;
+  --color-text-muted: #64748B;
+  --color-outline: #263449;
+  --color-success: #22C55E;
+  --color-on-success: #0B1020;
+  --color-error: #EF4444;
+  --color-on-error: #0B1020;
+  --color-warning: #F59E0B;
+  --color-on-warning: #0B1020;
+  --color-running: #38BDF8;
+  --color-on-running: #0B1020;
+  --color-info: #818CF8;
+  --color-on-info: #0B1020;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-title: "Plus Jakarta Sans", sans-serif;
+  --font-body: "Plus Jakarta Sans", sans-serif;
+  --font-label: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "Spline Sans Mono", monospace;
+
+  --text-headline-lg: 28px;
+  --text-headline-lg--line-height: 34px;
+  --text-headline-lg--letter-spacing: -0.4px;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.3px;
+  --text-headline-md--font-weight: 600;
+
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 24px;
+  --text-headline-sm--letter-spacing: -0.2px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-title-lg: 16px;
+  --text-title-lg--line-height: 22px;
+  --text-title-lg--letter-spacing: -0.1px;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 14px;
+  --text-title-md--line-height: 20px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.1px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 500;
+
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-md--letter-spacing: 0px;
+  --text-mono-md--font-weight: 400;
+
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--letter-spacing: 0px;
+  --text-mono-sm--font-weight: 400;
+
+  --duration-state-change: 150ms;
+  --duration-surface-enter: 220ms;
+  --duration-surface-exit: 150ms;
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* Light theme support when .dark is removed from <html> */
+html:not(.dark) {
+  --color-surface: #F8FAFC;
+  --color-on-surface: #0F172A;
+  --color-surface-secondary: #F1F5F9;
+  --color-surface-sidebar: #FFFFFF;
+  --color-surface-card: #FFFFFF;
+  --color-on-surface-card: #0F172A;
+  --color-surface-elevated: #E2E8F0;
+  --color-on-surface-elevated: #0F172A;
+  --color-primary: #7C3AED;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #EDE9FE;
+  --color-on-primary-container: #4C1D95;
+  --color-secondary: #0891B2;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #CFFAFE;
+  --color-on-secondary-container: #155E75;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748B;
+  --color-outline: #CBD5E1;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-body);
+  }
+}
+
+/* AUTOPILOT QA visual polish: deep graphite surfaces, violet energy, restrained motion. */
+:root {
+  color-scheme: dark;
+  --autopilot-violet: #9b7bff;
+  --autopilot-violet-soft: rgba(139, 92, 246, .16);
+  --autopilot-cyan-soft: rgba(34, 211, 238, .10);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(109, 40, 217, .12), transparent 34rem),
+    radial-gradient(ellipse at 92% 12%, rgba(8, 145, 178, .07), transparent 30rem);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: rgba(139, 92, 246, .38); color: #fff; }
+:focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
+
+/* Elevate existing card surfaces without changing their layout or meaning. */
+.bg-surface-card {
+  background: linear-gradient(145deg, rgba(24, 31, 52, .96), rgba(15, 20, 36, .96));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .13), inset 0 1px 0 rgba(255, 255, 255, .025);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.bg-surface-card:hover {
+  border-color: rgba(167, 139, 250, .32);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .2), 0 0 0 1px rgba(139, 92, 246, .045);
+}
+button, a, input, textarea, select { transition-duration: .18s; }
+button:not(:disabled):active { transform: translateY(1px) scale(.99); }
+
+/* Gentle entrance animation for the app's main view and repeated dashboard panels. */
+#root { min-height: 100vh; }
+#root main, #root [role="main"] { animation: autopilot-enter .36s cubic-bezier(.2,.75,.25,1) both; }
+#root section { animation: autopilot-fade-up .42s ease both; }
+#root section:nth-of-type(2) { animation-delay: .035s; }
+#root section:nth-of-type(3) { animation-delay: .07s; }
+
+@keyframes autopilot-enter {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes autopilot-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Consistent scrollbar styling for long tables, sidebars and editors. */
+* { scrollbar-width: thin; scrollbar-color: #514078 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #514078; border-radius: 99px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

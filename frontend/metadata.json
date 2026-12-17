@@ -1,0 +1,6 @@
+{
+  "name": "AUTOPILOT QA",
+  "description": "AI-powered Quality Assurance workspace with automated test generation, root cause intelligence, bug management, and Hindsight memory center by CODE CATALYST.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GROQ_API"]
+}

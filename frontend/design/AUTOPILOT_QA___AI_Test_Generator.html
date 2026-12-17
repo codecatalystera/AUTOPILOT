@@ -1,0 +1,529 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Generator — AUTOPILOT QA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c7e7e309bdd1df56===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0B1020',
+        'on-surface': '#F8FAFC',
+        'surface-secondary': '#101729',
+        'surface-sidebar': '#0D1424',
+        'surface-card': '#151F33',
+        'on-surface-card': '#F8FAFC',
+        'surface-elevated': '#1B2940',
+        'on-surface-elevated': '#F8FAFC',
+        'primary': '#8B5CF6',
+        'on-primary': '#0A0F1F',
+        'primary-container': '#23005C',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#0B1020',
+        'secondary-container': '#00363E',
+        'on-secondary-container': '#A2EEFF',
+        'text-secondary': '#94A3B8',
+        'text-muted': '#64748B',
+        'outline': '#263449',
+        'success': '#22C55E',
+        'on-success': '#0B1020',
+        'error': '#EF4444',
+        'on-error': '#0B1020',
+        'warning': '#F59E0B',
+        'on-warning': '#0B1020',
+        'running': '#38BDF8',
+        'on-running': '#0B1020',
+        'info': '#818CF8',
+        'on-info': '#0B1020',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex bg-surface text-on-surface">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="mobile-backdrop" class="fixed inset-0 z-40 bg-surface/80 lg:hidden hidden" aria-hidden="true"></div>
+
+    <!-- Expandable Grouped Sidebar Navigation (16 Categories) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 min-h-screen bg-surface-sidebar border-r border-outline flex flex-col justify-between transition-transform duration-surface-enter ease-surface-enter -translate-x-full lg:translate-x-0 shrink-0" aria-label="Primary Navigation">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-outline">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <i data-lucide="cpu" class="w-4 h-4 text-secondary" aria-hidden="true"></i>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tracking-tight">AUTOPILOT QA</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-text-secondary">CODE CATALYST</span>
+            </div>
+          </div>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Toggle sidebar" class="hidden lg:inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+          <button id="mobile-close-btn" type="button" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <nav class="p-gutter-sm flex flex-col gap-gutter-xs">
+          <a href="../overview/OverviewDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Overview</span>
+          </a>
+          <a href="../ai-testing/AiTestingWorkspace.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="sparkles" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">AI Testing</span>
+          </a>
+          <a href="../test-generator/AiTestGenerator.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change">
+            <i data-lucide="wand-2" class="w-4 h-4 text-secondary shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test Generator</span>
+          </a>
+          <a href="../test-history/TestHistory.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="history" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test History</span>
+          </a>
+          <a href="../bug-intelligence/BugIntelligence.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="radar" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Intelligence</span>
+          </a>
+          <a href="../bug-reports/BugManagement.html" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <i data-lucide="bug" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Reports</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary tabular-nums"><span data-design-text-token="label-md" class="font-label text-label-md">11</span></span>
+          </a>
+          <a href="../memory-center/MemoryCenter.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="brain" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Memory Center</span>
+          </a>
+          <a href="../analytics/Analytics.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Analytics</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+            <div class="p-gutter-md border-t border-outline flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded-full bg-surface-elevated border border-outline flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">DK</span>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dhanraj</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Integration Lead</span>
+            </div>
+          </div>
+          <a href="../auth/SignIn.html" title="Sign out" aria-label="Sign out" class="sidebar-label inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+          </a>
+        </div>
+        <div class="sidebar-label flex items-center justify-between pt-gutter-xs border-t border-outline">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">CODE CATALYST</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums">v1.0.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Navigation Bar -->
+      <header class="h-16 px-gutter-lg bg-surface-secondary border-b border-outline flex items-center justify-between gap-gutter-md sticky top-0 z-30">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card border border-outline text-text-secondary hover:text-on-surface">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="flex flex-col">
+            <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-gutter-xs text-text-secondary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">AUTOPILOT QA</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Test Generator</span>
+            </nav>
+            <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface sm:hidden">Test Generator</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden md:block w-64 lg:w-80">
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Global search</span>
+              <span aria-hidden="true" class="absolute left-gutter-md text-text-secondary pointer-events-none">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </span>
+              <input type="search" placeholder="Search tests, suites, or memories..." class="w-full pl-10 pr-gutter-md py-gutter-xs rounded bg-surface border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change">
+            </label>
+          </div>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (2 unread)" class="relative inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card text-text-secondary border border-outline hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-hidden="true" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
+          </button>
+
+          <button type="button" aria-label="User profile menu" class="inline-flex items-center gap-gutter-sm pl-gutter-xs pr-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline hover:bg-surface-elevated transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-full bg-primary-container border border-primary flex items-center justify-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-primary-container">DK</span>
+            </span>
+            <span data-design-text-token="label-md" class="hidden sm:inline font-label text-label-md text-on-surface">Dhanraj</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Test Generator Workspace -->
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Header & QA Intelligence Engine Banner -->
+        <section class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">AI Test Case Generator</h2>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-primary-container border border-primary text-on-primary-container">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">QA Intelligence Engine</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary text-balance">
+              Turn natural language requirements, source code, or API docs into structured positive, negative, edge, and boundary test suites.
+            </p>
+          </div>
+        </section>
+
+        <!-- Unified AI QA Workflow Stepper -->
+        <section aria-label="Unified AI QA Workflow" class="bg-surface-card border border-outline rounded-md p-gutter-md">
+          <ol class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
+            <li class="p-gutter-sm rounded bg-surface-elevated border border-primary flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">1. Requirement</span>
+            </li>
+            <li class="p-gutter-sm rounded bg-surface-elevated border border-secondary flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-secondary shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">2. AI Generate</span>
+            </li>
+            <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-running shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">3. Execute</span>
+            </li>
+            <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-info shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">4. Root Cause</span>
+            </li>
+            <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-error shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">5. Bug Report</span>
+            </li>
+            <li class="p-gutter-sm rounded bg-surface-secondary border border-outline flex items-center gap-gutter-xs">
+              <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">6. Hindsight</span>
+            </li>
+          </ol>
+        </section>
+
+        <!-- Main Grid: Left Requirement Input + Generated Matrix, Right Live Console + AI Assistant -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left Column (7 cols) -->
+          <div class="xl:col-span-7 flex flex-col gap-gutter-lg">
+
+            <!-- Natural Language / Input Card -->
+            <section class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Input Source</span>
+                <div class="flex flex-wrap items-center gap-gutter-xs" role="tablist">
+                  <button type="button" class="gen-tab px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Natural Language</span>
+                  </button>
+                  <button type="button" class="gen-tab px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Source Code</span>
+                  </button>
+                  <button type="button" class="gen-tab px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">API Docs</span>
+                  </button>
+                  <button type="button" class="gen-tab px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Feature Spec</span>
+                  </button>
+                </div>
+              </div>
+
+              <textarea id="nl-prompt" rows="3" class="w-full p-gutter-md rounded bg-surface border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">Test whether a registered user can log in with the correct password and cannot log in with an incorrect password. Include rate-limiting and SQL injection checks.</textarea>
+
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Generates Positive, Negative, Edge, and Boundary cases</span>
+                <button id="generate-btn" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change">
+                  <i data-lucide="wand-2" class="w-4 h-4" aria-hidden="true"></i>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Generate Test Cases</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Generated Test Cases Matrix -->
+            <section class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-outline">
+                <div>
+                  <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Generated Test Cases (5)</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Sample login suite — select cases to execute</p>
+                </div>
+                <button id="run-suite-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary text-on-secondary hover:opacity-90 transition-opacity duration-state-change">
+                  <i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Run Selected</span>
+                </button>
+              </header>
+
+              <ul class="flex flex-col gap-gutter-sm">
+                <li class="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md">
+                  <label class="flex items-start gap-gutter-sm cursor-pointer">
+                    <input type="checkbox" checked class="mt-1 rounded bg-surface border-outline text-primary focus:ring-primary">
+                    <span class="flex flex-col gap-gutter-xs">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Valid login with registered email &amp; password</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Expected: 200 OK, JWT issued, redirect to dashboard</span>
+                    </span>
+                  </label>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-success text-success shrink-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Positive</span>
+                  </span>
+                </li>
+
+                <li class="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md">
+                  <label class="flex items-start gap-gutter-sm cursor-pointer">
+                    <input type="checkbox" checked class="mt-1 rounded bg-surface border-outline text-primary focus:ring-primary">
+                    <span class="flex flex-col gap-gutter-xs">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Reject login with incorrect password</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Expected: 401 Unauthorized, generic error message</span>
+                    </span>
+                  </label>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-warning text-warning shrink-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Negative</span>
+                  </span>
+                </li>
+
+                <li class="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md">
+                  <label class="flex items-start gap-gutter-sm cursor-pointer">
+                    <input type="checkbox" checked class="mt-1 rounded bg-surface border-outline text-primary focus:ring-primary">
+                    <span class="flex flex-col gap-gutter-xs">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Block SQL injection payload in email field</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Expected: 400 Validation Error, parameterized query safe</span>
+                    </span>
+                  </label>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error shrink-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Security</span>
+                  </span>
+                </li>
+
+                <li class="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md">
+                  <label class="flex items-start gap-gutter-sm cursor-pointer">
+                    <input type="checkbox" checked class="mt-1 rounded bg-surface border-outline text-primary focus:ring-primary">
+                    <span class="flex flex-col gap-gutter-xs">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Empty email or whitespace-only password</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Expected: Client &amp; server 422 field validation error</span>
+                    </span>
+                  </label>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-info text-info shrink-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Boundary</span>
+                  </span>
+                </li>
+
+                <li class="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md">
+                  <label class="flex items-start gap-gutter-sm cursor-pointer">
+                    <input type="checkbox" checked class="mt-1 rounded bg-surface border-outline text-primary focus:ring-primary">
+                    <span class="flex flex-col gap-gutter-xs">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Trigger rate limit after 5 failed attempts</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Expected: 429 Too Many Requests with Retry-After header</span>
+                    </span>
+                  </label>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-secondary text-secondary shrink-0">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Edge Case</span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <!-- Right Column (5 cols): Live Test Execution Console + AI Assistant Panel -->
+          <div class="xl:col-span-5 flex flex-col gap-gutter-lg">
+
+            <!-- A. Live Test Execution Console -->
+            <section class="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col">
+              <header class="px-gutter-lg py-gutter-md bg-surface-secondary border-b border-outline flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <i data-lucide="terminal" class="w-4 h-4 text-secondary" aria-hidden="true"></i>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Live Execution Console</h3>
+                </div>
+                <span id="console-status" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">Ready</span>
+              </header>
+              <pre id="console-output" class="p-gutter-md bg-surface font-mono text-mono-sm text-text-secondary leading-relaxed overflow-x-auto min-h-[200px]">&gt; Initializing QA Intelligence Engine...
+&gt; Loading Hindsight context for Auth module...
+&gt; Found 3 related memories (MEM-409, MEM-312)
+&gt; Ready to execute 5 generated test cases.
+&gt; Click &#34;Run Selected&#34; to stream logs.</pre>
+            </section>
+
+            <!-- B. AI Assistant Panel -->
+            <section class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <i data-lucide="bot" class="w-4 h-4 text-primary" aria-hidden="true"></i>
+                  <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">AI QA Assistant</h3>
+                </div>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">Context-Aware</span>
+              </header>
+
+              <div class="flex flex-wrap gap-gutter-xs">
+                <button type="button" data-prompt="Why did the 401 refresh test fail?" class="assistant-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface hover:border-primary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Why did this test fail?</span>
+                </button>
+                <button type="button" data-prompt="Find similar bugs in Hindsight memory" class="assistant-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface hover:border-primary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Find similar bugs</span>
+                </button>
+                <button type="button" data-prompt="Suggest a fix for rate-limit bypass" class="assistant-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface hover:border-primary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Suggest a fix</span>
+                </button>
+              </div>
+
+              <div id="assistant-reply" class="p-gutter-md rounded bg-surface-secondary border border-outline">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                  Select a prompt above or ask about root causes, flaky patterns, or Hindsight memories for the active test suite.
+                </p>
+              </div>
+            </section>
+
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      const sidebar = document.getElementById('sidebar');
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileCloseBtn = document.getElementById('mobile-close-btn');
+      const mobileBackdrop = document.getElementById('mobile-backdrop');
+      const collapseBtn = document.getElementById('sidebar-collapse-btn');
+      const sidebarLabels = document.querySelectorAll('.sidebar-label');
+
+      if (mobileMenuBtn) mobileMenuBtn.addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+        mobileBackdrop.classList.remove('hidden');
+      });
+      if (mobileCloseBtn) mobileCloseBtn.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+      if (mobileBackdrop) mobileBackdrop.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+      let collapsed = false;
+      if (collapseBtn) {
+        collapseBtn.addEventListener('click', () => {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('lg:w-60', !collapsed);
+          sidebar.classList.toggle('lg:w-16', collapsed);
+          sidebarLabels.forEach((el) => el.classList.toggle('hidden', collapsed));
+        });
+      }
+
+      // Tabs
+      document.querySelectorAll('.gen-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.gen-tab').forEach((t) => {
+            t.className = t === tab
+              ? 'gen-tab px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary'
+              : 'gen-tab px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface';
+          });
+        });
+      });
+
+      // Console streaming demo
+      const runSuiteBtn = document.getElementById('run-suite-btn');
+      const consoleOut = document.getElementById('console-output');
+      const consoleStatus = document.getElementById('console-status');
+      if (runSuiteBtn) {
+        runSuiteBtn.addEventListener('click', () => {
+          consoleStatus.textContent = 'Running';
+          consoleOut.textContent = '> Initializing test engine...\n> Connecting to backend /api/tests/execute...\n> Executing login test cases (5 selected)...\n> Sample mode: connect backend API for live execution.';
+        });
+      }
+
+      // AI Assistant chips
+      const assistantReply = document.getElementById('assistant-reply').querySelector('p');
+      document.querySelectorAll('.assistant-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          assistantReply.textContent = 'Sample insight for "' + chip.getAttribute('data-prompt') + '": Hindsight MEM-409 notes parallel 401 refresh calls require a mutex queue. Connect Groq backend for live analysis.';
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

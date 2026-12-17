@@ -1,0 +1,1064 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Testing — AUTOPILOT QA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c7e7e309bdd1df56===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0B1020',
+        'on-surface': '#F8FAFC',
+        'surface-secondary': '#101729',
+        'surface-sidebar': '#0D1424',
+        'surface-card': '#151F33',
+        'on-surface-card': '#F8FAFC',
+        'surface-elevated': '#1B2940',
+        'on-surface-elevated': '#F8FAFC',
+        'primary': '#8B5CF6',
+        'on-primary': '#0A0F1F',
+        'primary-container': '#23005C',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#0B1020',
+        'secondary-container': '#00363E',
+        'on-secondary-container': '#A2EEFF',
+        'text-secondary': '#94A3B8',
+        'text-muted': '#64748B',
+        'outline': '#263449',
+        'success': '#22C55E',
+        'on-success': '#0B1020',
+        'error': '#EF4444',
+        'on-error': '#0B1020',
+        'warning': '#F59E0B',
+        'on-warning': '#0B1020',
+        'running': '#38BDF8',
+        'on-running': '#0B1020',
+        'info': '#818CF8',
+        'on-info': '#0B1020',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex bg-surface text-on-surface">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="mobile-backdrop" class="fixed inset-0 z-40 bg-surface/80 lg:hidden hidden" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation (Shell Parity) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 lg:static lg:w-60 min-h-screen bg-surface-sidebar border-r border-outline flex flex-col justify-between transition-transform duration-surface-enter ease-surface-enter -translate-x-full lg:translate-x-0 shrink-0" aria-label="Primary Navigation">
+      <div>
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-outline">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded bg-primary-container border border-primary flex items-center justify-center shrink-0">
+              <i data-lucide="cpu" class="w-4 h-4 text-secondary" aria-hidden="true"></i>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tracking-tight">AUTOPILOT QA</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-text-secondary">CODE CATALYST</span>
+            </div>
+          </div>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Toggle sidebar" class="hidden lg:inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+          <button id="mobile-close-btn" type="button" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <nav class="p-gutter-sm flex flex-col gap-gutter-xs">
+          <a href="../overview/OverviewDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Overview</span>
+          </a>
+          <a href="../ai-testing/AiTestingWorkspace.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change">
+            <i data-lucide="sparkles" class="w-4 h-4 text-secondary shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">AI Testing</span>
+          </a>
+          <a href="../test-generator/AiTestGenerator.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="wand-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test Generator</span>
+          </a>
+          <a href="../test-history/TestHistory.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="history" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Test History</span>
+          </a>
+          <a href="../bug-intelligence/BugIntelligence.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="radar" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Intelligence</span>
+          </a>
+          <a href="../bug-reports/BugManagement.html" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <i data-lucide="bug" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Bug Reports</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary tabular-nums"><span data-design-text-token="label-md" class="font-label text-label-md">11</span></span>
+          </a>
+          <a href="../memory-center/MemoryCenter.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="brain" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Memory Center</span>
+          </a>
+          <a href="../analytics/Analytics.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Analytics</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-card transition-colors duration-state-change">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+            <div class="p-gutter-md border-t border-outline flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-8 h-8 rounded-full bg-surface-elevated border border-outline flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-secondary">DK</span>
+            </div>
+            <div class="sidebar-label flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dhanraj</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Integration Lead</span>
+            </div>
+          </div>
+          <a href="../auth/SignIn.html" title="Sign out" aria-label="Sign out" class="sidebar-label inline-flex items-center justify-center p-gutter-xs rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
+          </a>
+        </div>
+        <div class="sidebar-label flex items-center justify-between pt-gutter-xs border-t border-outline">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">CODE CATALYST</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums">v1.0.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Navigation Bar -->
+      <header class="h-16 px-gutter-lg bg-surface-secondary border-b border-outline flex items-center justify-between gap-gutter-md sticky top-0 z-30">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card border border-outline text-text-secondary hover:text-on-surface">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="flex flex-col">
+            <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-gutter-xs text-text-secondary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">AUTOPILOT QA</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">AI Testing</span>
+            </nav>
+            <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface sm:hidden">AI Testing</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden md:block w-64 lg:w-80">
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Global search</span>
+              <span aria-hidden="true" class="absolute left-gutter-md text-text-secondary pointer-events-none">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </span>
+              <input type="search" placeholder="Search tests, bugs, or memories..." class="w-full pl-10 pr-gutter-md py-gutter-xs rounded bg-surface border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+            </label>
+          </div>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (2 unread)" class="relative inline-flex items-center justify-center p-gutter-sm rounded bg-surface-card text-text-secondary border border-outline hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-hidden="true" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
+          </button>
+
+          <button type="button" aria-label="User profile menu" class="inline-flex items-center gap-gutter-sm pl-gutter-xs pr-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline hover:bg-surface-elevated transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-full bg-primary-container border border-primary flex items-center justify-center">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-primary-container">DK</span>
+            </span>
+            <span data-design-text-token="label-md" class="hidden sm:inline font-label text-label-md text-on-surface">Dhanraj</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main AI Testing Workspace -->
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Workspace Header -->
+        <section class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">AI Testing Workspace</h2>
+              <span data-component-id="badge-info" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-card border border-info text-info">
+                <i data-lucide="cpu" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Sample Data · Demo Only</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-text-secondary">
+              Simulated AI analysis and Hindsight recall for the Stripe webhook retry demo (session-only; changes do not save permanently).
+            </p>
+          </div>
+        </section>
+
+        <!-- A. Previous Debugging Knowledge & AI Assistant (Sample Demo Only) -->
+        <section aria-label="Previous debugging knowledge" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-sm pb-gutter-md border-b border-outline">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Previous debugging knowledge</h3>
+                <span class="px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-secondary">
+                  <span id="agent-memory-count-badge" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">4 Sample Memories</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                Past code issues and verified fixes (sample data only — Hindsight is not connected and changes are not saved permanently).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-xs shrink-0">
+              <button type="button" data-agent-preset="Investigate: Checkout webhook fails with duplicate order state under concurrent Stripe retries" class="agent-preset px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">Log Incident</span></button>
+              <button type="button" data-agent-preset="Ask: Why did payment callback race happen before and what fixed it?" class="agent-preset px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">Ask Previous Fix</span></button>
+              <button type="button" data-agent-preset="Generate tests for parallel JWT 401 refresh race" class="agent-preset px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface"><span data-design-text-token="label-sm" class="font-label text-label-sm">Request Tests</span></button>
+            </div>
+          </header>
+
+          <!-- Chat Transcript -->
+          <div id="agent-chat-log" class="flex flex-col gap-gutter-sm p-gutter-md rounded bg-surface-secondary border border-outline">
+            <div class="p-gutter-sm rounded bg-surface border border-outline flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">AUTOPILOT AGENT · SIMULATED DEMO</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">Sample Mode</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">
+                Ready. Describe an engineering incident, paste code from the editor below, or ask about a previous failure—this demo simulates Hindsight recall and stages verified fixes for this session only.
+              </p>
+            </div>
+          </div>
+
+          <!-- Chat Composer -->
+          <form id="agent-chat-form" class="flex flex-col sm:flex-row gap-gutter-sm items-stretch sm:items-center">
+            <input id="agent-chat-input" type="text" placeholder="Describe an engineering problem, ask a question, or request tests..." class="flex-1 min-w-0 px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <button id="agent-attach-code-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <i data-lucide="code-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Include Editor Code</span>
+              </button>
+              <button id="agent-send-btn" type="submit" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                <i data-lucide="send" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Send to Agent</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Split Workspace: Left Editor & Controls, Right Execution Progress & Results -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left Column: Test Configuration & Code Editor -->
+          <section class="xl:col-span-7 bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <!-- Test Name, Language & Test Target -->
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-gutter-md">
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="sm:col-span-2 flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Test Name</span>
+                <input id="test-name-input" type="text" value="Checkout Stripe Webhook Validation" placeholder="e.g. Auth JWT Refresh Suite" class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+              </label>
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Language</span>
+                <select id="language-select" class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                  <option value="TypeScript">TypeScript</option>
+                  <option value="JavaScript">JavaScript</option>
+                  <option value="Python">Python</option>
+                  <option value="Go">Go</option>
+                  <option value="Plain Text">Plain Text</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Test Target</span>
+                <select id="target-select" class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                  <option value="Integration / Webhook">Integration / Webhook</option>
+                  <option value="Unit / Handler">Unit / Handler</option>
+                  <option value="API Endpoint">API Endpoint</option>
+                  <option value="E2E Flow">E2E Flow</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Error Log / Stack Trace -->
+            <label class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Error Log / Stack Trace (optional)</span>
+              <textarea id="error-log-input" rows="2" spellcheck="false" placeholder="Paste failing test output, HTTP status, or stack trace..." class="w-full px-gutter-md py-gutter-sm rounded bg-surface-secondary border border-outline font-mono text-mono-sm text-on-surface placeholder-text-muted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-y">Error: Order ord_98412 already marked paid for event evt_3Qx9Lk2e (concurrent retry at src/webhooks/stripeHandler.ts:7)</textarea>
+            </label>
+
+            <!-- Input Type Tabs -->
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Test Input Type</span>
+              <div id="input-type-tabs" class="flex flex-wrap items-center gap-gutter-xs" role="tablist">
+                <button type="button" data-input-type="Source code" class="type-tab px-gutter-md py-gutter-xs rounded bg-primary text-on-primary transition-colors duration-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Source code</span>
+                </button>
+                <button type="button" data-input-type="Test scenarios" class="type-tab px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Test scenarios</span>
+                </button>
+                <button type="button" data-input-type="Bug reproduction steps" class="type-tab px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Bug reproduction steps</span>
+                </button>
+                <button type="button" data-input-type="Functional requirements" class="type-tab px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Functional requirements</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Code / Scenario Editor -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Code / Scenario</span>
+                <span id="editor-meta" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">src/webhooks/stripeHandler.ts · UTF-8</span>
+              </div>
+              <div class="rounded border border-outline bg-surface overflow-hidden">
+                <div class="px-gutter-md py-gutter-xs bg-surface-secondary border-b border-outline flex items-center justify-between">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">1  async function handleStripeWebhook(req, res)</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">Ln 6–9</span>
+                </div>
+                <textarea id="code-editor" rows="10" spellcheck="false" class="w-full p-gutter-md bg-surface text-on-surface font-mono text-mono-md border-0 focus:ring-0 focus:outline-none resize-y">export async function handleStripeWebhook(req: Request, res: Response) {
+  const sig = req.headers[&#39;stripe-signature&#39;];
+  const event = stripe.webhooks.constructEvent(req.rawBody, sig, process.env.WEBHOOK_SECRET);
+
+  // Potential race: order status updated before idempotency lock is acquired
+  const existing = await db.orders.findByEventId(event.id);
+  if (!existing) {
+    await db.orders.markPaid(event.data.object.id);
+    await db.events.record(event.id);
+  }
+  return res.status(200).json({ received: true });
+}</textarea>
+              </div>
+              <p id="validation-error" role="alert" class="text-body-sm text-error hidden">
+                Invalid input: please provide both a Test Name and non-empty code or scenario before running.
+              </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline">
+              <button id="clear-btn" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-text-secondary hover:text-on-surface hover:bg-surface-elevated transition-colors duration-state-change">
+                <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Clear / Reset</span>
+              </button>
+
+              <button id="run-test-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+                <i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Run tests and diagnose</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Right Column: Execution Progress & Test Result Panel -->
+          <section class="xl:col-span-5 flex flex-col gap-gutter-lg">
+
+            <!-- Execution Progress Card -->
+            <article class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Execution Status</h3>
+                <div class="flex items-center gap-gutter-xs">
+                  <button id="stop-run-btn" type="button" class="hidden inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded bg-surface border border-error text-error hover:bg-surface-elevated transition-colors duration-state-change">
+                    <i data-lucide="square" class="w-3 h-3" aria-hidden="true"></i>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">Stop Run</span>
+                  </button>
+                  <span id="status-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error">
+                    <i data-lucide="x-circle" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span id="status-badge-text" data-design-text-token="label-md" class="font-label text-label-md">Sample · Failed</span>
+                  </span>
+                </div>
+              </header>
+
+              <!-- Progress Bar & Duration -->
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="w-full h-2 rounded-full bg-surface-secondary overflow-hidden border border-outline">
+                  <div id="progress-bar" class="h-full bg-secondary transition-all duration-surface-enter" style="width: 100%;"></div>
+                </div>
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span id="progress-step-label" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Sample run complete — connect backend for real test results</span>
+                  <span id="duration-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary tabular-nums shrink-0">2.45s</span>
+                </div>
+              </div>
+
+              <!-- 7-State Selector Preview -->
+              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-outline">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary mr-gutter-xs">States:</span>
+                <button type="button" data-preview-state="Passed" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-success">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Passed</span>
+                </button>
+                <button type="button" data-preview-state="Failed" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Failed</span>
+                </button>
+                <button type="button" data-preview-state="Running" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-running">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Running</span>
+                </button>
+                <button type="button" data-preview-state="Empty" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-text-secondary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Empty</span>
+                </button>
+                <button type="button" data-preview-state="InvalidInput" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-warning">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Invalid Input</span>
+                </button>
+                <button type="button" data-preview-state="Timeout" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-warning">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Timeout</span>
+                </button>
+                <button type="button" data-preview-state="Disconnected" class="state-preview px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-text-secondary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Backend Disconnected</span>
+                </button>
+              </div>
+            </article>
+
+            <!-- Test Result Panel -->
+            <article id="result-panel" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between pb-gutter-sm border-b border-outline">
+                <div>
+                  <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Test Findings &amp; Suggested Fix</h3>
+                  <p id="result-panel-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary text-balance">Sample data — real results appear only when backend returns them</p>
+                </div>
+              </header>
+
+              <!-- State Overlay inside Result Panel (Empty / Running / InvalidInput / Timeout / Disconnected) -->
+              <div id="result-state-notice" class="hidden p-gutter-md rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs" role="status" aria-live="polite">
+                <span id="result-state-title" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Running tests...</span>
+                <p id="result-state-desc" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Awaiting backend response.</p>
+              </div>
+
+              <div id="result-active-content" class="flex flex-col gap-gutter-md">
+                <!-- Failing Test, File/Line, Likely Cause -->
+                <div class="p-gutter-md rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span id="finding-test-title" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">TEST-209 · Concurrent Stripe webhook retry</span>
+                    <span id="finding-severity-badge" class="px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error shrink-0">
+                      <span id="finding-severity-text" data-design-text-token="label-md" class="font-label text-label-md">Failed</span>
+                    </span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">File &amp; Line: src/webhooks/stripeHandler.ts:6–9</span>
+                  <p id="ai-summary-text" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">
+                    Likely cause: Non-atomic check-then-act allows concurrent retries to call markPaid() twice before record(event.id) commits.
+                  </p>
+                  <div class="flex items-center justify-between pt-gutter-xs border-t border-outline">
+                    <span id="fix-verification-status" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning">Status: Unverified (rerun required)</span>
+                    <button id="convert-bug-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-on-surface hover:border-secondary transition-colors duration-state-change">
+                      <i data-lucide="bug" class="w-3.5 h-3.5 text-error" aria-hidden="true"></i>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Draft Bug Report</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Concise Suggested Fix + Copy & Rerun -->
+                <div class="p-gutter-md rounded bg-surface-elevated border border-secondary flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Suggested Fix (Not Yet Verified)</span>
+                    <button id="copy-suggestion-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded bg-surface border border-outline text-secondary hover:border-secondary transition-colors duration-state-change">
+                      <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Copy Suggestion</span>
+                    </button>
+                  </div>
+                  <p id="suggested-fix-text" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">
+                    const locked = await redis.set(`webhook:${event.id}`, &#39;1&#39;, &#39;NX&#39;, &#39;EX&#39;, 300); if (!locked) return res.status(200).json({ duplicate: true });
+                  </p>
+                  <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Apply suggestion, then rerun tests to confirm.</span>
+                    <button id="rerun-tests-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change">
+                      <i data-lucide="refresh-cw" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Rerun Tests</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Recalled Sample Memory (ID, Source, Match Reason, Relevance) -->
+                <div class="p-gutter-md rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-gutter-xs">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-secondary">SAMPLE MEMORY · MEM-412</span>
+                    <span class="px-gutter-sm py-0.5 rounded-full bg-surface border border-success text-success">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">96% relevance</span>
+                    </span>
+                  </div>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Enforce idempotency keys on Stripe webhook retries</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-text-secondary">Source: QA-104 · TEST-209 (Sample Data)</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary">Match reason: Concurrent Stripe webhook retry / duplicate event.id signature matches prior order-state race in QA-104.</span>
+                </div>
+
+                <!-- User-Controlled Remember This Verified Fix (Gated on Passed Rerun) -->
+                <div class="p-gutter-sm rounded bg-surface-secondary border border-outline flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Remember this verified fix</span>
+                    <span id="retain-panel-status" data-design-text-token="body-sm" class="font-body text-body-sm text-text-secondary">Confirm via a Passed test rerun before staging for Hindsight (sample demo only).</span>
+                  </div>
+                  <button id="retain-verified-fix-btn" type="button" disabled class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed shrink-0">
+                    <i data-lucide="bookmark-check" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Remember this verified fix</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+
+          </section>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      const sidebar = document.getElementById('sidebar');
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileCloseBtn = document.getElementById('mobile-close-btn');
+      const mobileBackdrop = document.getElementById('mobile-backdrop');
+      const collapseBtn = document.getElementById('sidebar-collapse-btn');
+      const sidebarLabels = document.querySelectorAll('.sidebar-label');
+
+      if (mobileMenuBtn) mobileMenuBtn.addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+        mobileBackdrop.classList.remove('hidden');
+      });
+      if (mobileCloseBtn) mobileCloseBtn.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+      if (mobileBackdrop) mobileBackdrop.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.classList.add('hidden');
+      });
+      let collapsed = false;
+      if (collapseBtn) {
+        collapseBtn.addEventListener('click', () => {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('lg:w-60', !collapsed);
+          sidebar.classList.toggle('lg:w-16', collapsed);
+          sidebarLabels.forEach((el) => el.classList.toggle('hidden', collapsed));
+        });
+      }
+
+      // Input type tabs
+      const typeTabs = document.querySelectorAll('.type-tab');
+      typeTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          typeTabs.forEach((t) => {
+            const active = t === tab;
+            t.className = active
+              ? 'type-tab px-gutter-md py-gutter-xs rounded bg-primary text-on-primary transition-colors duration-state-change'
+              : 'type-tab px-gutter-md py-gutter-xs rounded bg-surface-secondary border border-outline text-text-secondary hover:text-on-surface transition-colors duration-state-change';
+          });
+        });
+      });
+
+      // Run tests and diagnose / Rerun / Stop Run
+      const runBtn = document.getElementById('run-test-btn');
+      const rerunBtn = document.getElementById('rerun-tests-btn');
+      const stopRunBtn = document.getElementById('stop-run-btn');
+      const clearBtn = document.getElementById('clear-btn');
+      const copySuggestionBtn = document.getElementById('copy-suggestion-btn');
+      const suggestedFixText = document.getElementById('suggested-fix-text');
+      const nameInput = document.getElementById('test-name-input');
+      const errorLogInput = document.getElementById('error-log-input');
+      const codeEditor = document.getElementById('code-editor');
+      const validationErr = document.getElementById('validation-error');
+      const progressBar = document.getElementById('progress-bar');
+      const progressLabel = document.getElementById('progress-step-label');
+      const statusText = document.getElementById('status-badge-text');
+      const durationLabel = document.getElementById('duration-label');
+      const resultStateNotice = document.getElementById('result-state-notice');
+      const resultStateTitle = document.getElementById('result-state-title');
+      const resultStateDesc = document.getElementById('result-state-desc');
+      const resultActiveContent = document.getElementById('result-active-content');
+      const statusBadge = document.getElementById('status-badge');
+      const findingSeverityBadge = document.getElementById('finding-severity-badge');
+      const findingSeverityText = document.getElementById('finding-severity-text');
+      const fixVerificationStatus = document.getElementById('fix-verification-status');
+      const retainFixBtn = document.getElementById('retain-verified-fix-btn');
+      const retainPanelStatus = document.getElementById('retain-panel-status');
+
+      let activeRunTimer = null;
+      let activeElapsedTimer = null;
+
+      function clearRunTimers() {
+        if (activeRunTimer) { clearTimeout(activeRunTimer); activeRunTimer = null; }
+        if (activeElapsedTimer) { clearInterval(activeElapsedTimer); activeElapsedTimer = null; }
+      }
+
+      function setVerifiedFixAllowed(isVerified) {
+        if (!retainFixBtn) return;
+        retainFixBtn.disabled = !isVerified;
+        if (isVerified) {
+          retainFixBtn.className = 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change shrink-0';
+          if (retainPanelStatus) retainPanelStatus.textContent = 'Passed rerun confirmed! Stage this verified fix for Hindsight (session demo only).';
+        } else {
+          retainFixBtn.className = 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed shrink-0';
+          retainFixBtn.querySelector('span').textContent = 'Remember this verified fix';
+          if (retainPanelStatus) retainPanelStatus.textContent = 'Confirm via a Passed test rerun before staging for Hindsight (sample demo only).';
+        }
+      }
+
+      const stateConfigs = {
+        Passed: {
+          badge: 'Sample · Passed',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-success text-success',
+          width: '100%',
+          step: 'Sample rerun passed — Redis SETNX lock blocked duplicate markPaid() writes',
+          duration: '1.84s',
+          running: false,
+          verified: true,
+          notice: null
+        },
+        Failed: {
+          badge: 'Sample · Failed',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error',
+          width: '100%',
+          step: 'Sample run complete — connect backend for real test results',
+          duration: '2.45s',
+          running: false,
+          verified: false,
+          notice: null
+        },
+        Running: {
+          badge: 'Running...',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-running text-running',
+          width: '55%',
+          step: 'Running tests & diagnosing against target...',
+          duration: '0.4s',
+          running: true,
+          verified: false,
+          notice: {
+            title: 'Running tests & diagnosing...',
+            desc: 'Executing target suite and checking error log. Click Stop Run if execution takes too long.'
+          }
+        },
+        Empty: {
+          badge: 'Empty',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-secondary border border-outline text-text-secondary',
+          width: '0%',
+          step: 'No test run started yet',
+          duration: '—',
+          running: false,
+          verified: false,
+          notice: {
+            title: 'No Test Run Yet',
+            desc: 'Paste code, select language and test target, optionally add an error log, and click Run tests and diagnose.'
+          }
+        },
+        InvalidInput: {
+          badge: 'Invalid Input',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-warning text-warning',
+          width: '0%',
+          step: 'Missing Test Name or code/scenario input',
+          duration: '—',
+          running: false,
+          verified: false,
+          notice: {
+            title: 'Invalid Input',
+            desc: 'Please provide both a Test Name and non-empty code or scenario before running tests.'
+          }
+        },
+        Timeout: {
+          badge: 'Timeout',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-warning text-warning',
+          width: '100%',
+          step: 'Test run exceeded 30s limit and was aborted',
+          duration: '30.00s',
+          running: false,
+          verified: false,
+          notice: {
+            title: 'Test Run Timed Out (30.00s)',
+            desc: 'Execution did not finish within the timeout window. Narrow the test target or check for unmocked network calls.'
+          }
+        },
+        Disconnected: {
+          badge: 'Backend Disconnected',
+          badgeClass: 'inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface border border-warning text-warning',
+          width: '100%',
+          step: 'Backend not connected — no live test results returned',
+          duration: '—',
+          running: false,
+          verified: false,
+          notice: {
+            title: 'Backend Disconnected',
+            desc: 'No test runner or Hindsight backend is connected. Real results appear only when the backend returns them; use Passed/Failed above to preview sample states.'
+          }
+        }
+      };
+
+      function applyState(st) {
+        clearRunTimers();
+        const cfg = stateConfigs[st] || stateConfigs.Failed;
+        if (statusText) statusText.textContent = cfg.badge;
+        if (statusBadge) statusBadge.className = cfg.badgeClass;
+        if (progressBar) progressBar.style.width = cfg.width;
+        if (progressLabel) progressLabel.textContent = cfg.step;
+        if (durationLabel) durationLabel.textContent = cfg.duration;
+        if (stopRunBtn) stopRunBtn.classList.toggle('hidden', !cfg.running);
+
+        if (findingSeverityBadge && findingSeverityText && fixVerificationStatus) {
+          if (cfg.verified) {
+            findingSeverityBadge.className = 'px-gutter-sm py-0.5 rounded-full bg-surface border border-success text-success shrink-0';
+            findingSeverityText.textContent = 'Passed';
+            fixVerificationStatus.className = 'font-mono text-mono-sm text-success';
+            fixVerificationStatus.textContent = 'Status: Verified by Passed rerun';
+          } else {
+            findingSeverityBadge.className = 'px-gutter-sm py-0.5 rounded-full bg-surface border border-error text-error shrink-0';
+            findingSeverityText.textContent = 'Failed';
+            fixVerificationStatus.className = 'font-mono text-mono-sm text-warning';
+            fixVerificationStatus.textContent = 'Status: Unverified (rerun required)';
+          }
+        }
+        setVerifiedFixAllowed(Boolean(cfg.verified));
+
+        if (cfg.notice && resultStateNotice && resultActiveContent) {
+          resultStateTitle.textContent = cfg.notice.title;
+          resultStateDesc.textContent = cfg.notice.desc;
+          resultStateNotice.classList.remove('hidden');
+          resultActiveContent.classList.add('hidden');
+        } else if (resultStateNotice && resultActiveContent) {
+          resultStateNotice.classList.add('hidden');
+          resultActiveContent.classList.remove('hidden');
+        }
+      }
+
+      function startDiagnosticRun() {
+        if (!nameInput.value.trim() || !codeEditor.value.trim()) {
+          validationErr.classList.remove('hidden');
+          applyState('InvalidInput');
+          return;
+        }
+        validationErr.classList.add('hidden');
+        applyState('Running');
+        let elapsed = 0.1;
+        activeElapsedTimer = setInterval(() => {
+          elapsed += 0.2;
+          if (durationLabel) durationLabel.textContent = `${elapsed.toFixed(1)}s`;
+        }, 200);
+        activeRunTimer = setTimeout(() => {
+          applyState('Disconnected');
+        }, 900);
+      }
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          nameInput.value = '';
+          if (errorLogInput) errorLogInput.value = '';
+          codeEditor.value = '';
+          validationErr.classList.add('hidden');
+          applyState('Empty');
+        });
+      }
+
+      if (runBtn) runBtn.addEventListener('click', startDiagnosticRun);
+      if (rerunBtn) rerunBtn.addEventListener('click', startDiagnosticRun);
+
+      if (stopRunBtn) {
+        stopRunBtn.addEventListener('click', () => {
+          applyState('Empty');
+          if (statusText) statusText.textContent = 'Stopped';
+          if (progressLabel) progressLabel.textContent = 'Run stopped by developer';
+          if (resultStateTitle) resultStateTitle.textContent = 'Run Stopped';
+          if (resultStateDesc) resultStateDesc.textContent = 'Execution was stopped before completion. Adjust your code or target and run again when ready.';
+        });
+      }
+
+      if (copySuggestionBtn && suggestedFixText) {
+        copySuggestionBtn.addEventListener('click', () => {
+          const text = suggestedFixText.textContent.trim();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+          } catch (e) {}
+          const label = copySuggestionBtn.querySelector('span');
+          if (label) {
+            label.textContent = 'Copied';
+            setTimeout(() => { label.textContent = 'Copy Suggestion'; }, 1500);
+          }
+        });
+      }
+
+      document.querySelectorAll('.state-preview').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyState(btn.getAttribute('data-preview-state'));
+        });
+      });
+
+      // Convert to Bug Report feedback
+      const convertBtn = document.getElementById('convert-bug-btn');
+      if (convertBtn) {
+        convertBtn.addEventListener('click', () => {
+          convertBtn.querySelector('span').textContent = 'Drafted (Demo Only)';
+        });
+      }
+
+      // Retain Verified Fix for Future Run (Session Demo Only)
+      if (retainFixBtn) {
+        retainFixBtn.addEventListener('click', () => {
+          if (retainFixBtn.disabled) return;
+          const newId = `MEM-${413 + memories.length}`;
+          memories.unshift({
+            memId: newId,
+            source: 'QA-104 · Session Demo',
+            relevance: '98%',
+            category: 'Successful fixes',
+            title: 'Verified concurrent Stripe webhook SETNX regression check',
+            body: '2 concurrent POST /api/webhooks/stripe retries with identical event.id blocked duplicate markPaid() writes.',
+            fix: 'Assert Redis SETNX lock blocks duplicate markPaid() and records event.id once.'
+          });
+          saveMemories(memories);
+          refreshAgentBadge();
+          retainFixBtn.querySelector('span').textContent = `Remembered (${newId} · Session Only)`;
+          retainFixBtn.disabled = true;
+          if (retainPanelStatus) {
+            retainPanelStatus.textContent = `Staged as ${newId} in this browser session (resets on reload; Hindsight is not connected).`;
+          }
+        });
+      }
+
+      // --- A. AI Agent Workspace + Simulated Hindsight Memory (Session Demo Only) ---
+      const STORAGE_KEY = 'autopilot_qa_hindsight_v1';
+      const defaultMemories = [
+        { memId: 'MEM-412', source: 'QA-104 · TEST-209', relevance: '96%', category: 'Successful fixes', title: 'Enforce idempotency keys on Stripe webhook retries', body: 'Deduplicating webhook events by event.id in Redis prevented duplicate order state mutations under concurrent delivery.', fix: 'Acquire Redis SETNX lock by event.id before DB write.' },
+        { memId: 'MEM-409', source: 'QA-103 · TEST-198', relevance: '92%', category: 'Repeated bugs', title: 'Stale JWT token cached across 401 refresh interceptor', body: 'Occurred 3 times across auth refactors when parallel requests trigger concurrent refresh calls without a mutex queue.', fix: 'Use a single-flight mutex promise around token refresh.' },
+        { memId: 'MEM-405', source: 'TEST-191', relevance: '89%', category: 'Testing patterns', title: 'Always assert rate-limiter headers under burst concurrency', body: 'Single-threaded sequential requests miss sliding-window drift; spawn 20+ parallel calls in Groq-generated scenarios.', fix: 'Run Promise.all with 25 concurrent requests and assert Retry-After.' },
+        { memId: 'MEM-398', source: 'QA-097 · TEST-184', relevance: '94%', category: 'Known issues', title: 'Sandboxed iframe storage throws SecurityError on opaque origin', body: 'Wrap localStorage and sessionStorage reads in try/catch blocks across all client preview bundles.', fix: 'Guard storage access with try/catch.' }
+      ];
+
+      function loadMemories() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return defaultMemories.slice();
+      }
+
+      function saveMemories(list) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      let memories = loadMemories();
+      const agentBadge = document.getElementById('agent-memory-count-badge');
+      const chatLog = document.getElementById('agent-chat-log');
+      const chatForm = document.getElementById('agent-chat-form');
+      const chatInput = document.getElementById('agent-chat-input');
+      const attachCodeBtn = document.getElementById('agent-attach-code-btn');
+      let includeEditorCode = false;
+
+      function refreshAgentBadge() {
+        if (agentBadge) agentBadge.textContent = `${memories.length} Sample Memories`;
+      }
+      refreshAgentBadge();
+
+      if (attachCodeBtn) {
+        attachCodeBtn.addEventListener('click', () => {
+          includeEditorCode = !includeEditorCode;
+          attachCodeBtn.classList.toggle('border-secondary', includeEditorCode);
+          attachCodeBtn.classList.toggle('text-secondary', includeEditorCode);
+        });
+      }
+
+      function recallRelated(query) {
+        const terms = query.toLowerCase().split(/\W+/).filter((t) => t.length > 2);
+        const synonymMap = { payment: 'stripe', callback: 'webhook', duplicate: 'idempotency', auth: 'jwt', token: 'jwt', burst: 'rate' };
+        const expanded = new Set(terms);
+        terms.forEach((t) => { if (synonymMap[t]) expanded.add(synonymMap[t]); });
+        return memories
+          .map((m) => {
+            const hay = `${m.title} ${m.body} ${m.category} ${m.fix || ''}`.toLowerCase();
+            let hits = 0;
+            expanded.forEach((t) => { if (hay.includes(t)) hits += 1; });
+            return { m, hits };
+          })
+          .filter((r) => r.hits > 0)
+          .sort((a, b) => b.hits - a.hits)
+          .slice(0, 2)
+          .map((r) => r.m);
+      }
+
+      function appendChatMessage(role, meta, text, allowConfirmFix, suggestedFix) {
+        const card = document.createElement('div');
+        card.className = role === 'user'
+          ? 'p-gutter-sm rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs'
+          : 'p-gutter-sm rounded bg-surface border border-outline flex flex-col gap-gutter-xs';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between gap-gutter-sm';
+        const roleEl = document.createElement('span');
+        roleEl.className = role === 'user' ? 'font-mono text-mono-sm text-on-surface' : 'font-mono text-mono-sm text-secondary';
+        roleEl.textContent = role === 'user' ? 'QA ENGINEER' : 'AUTOPILOT AGENT · SIMULATED DEMO';
+        const metaEl = document.createElement('span');
+        metaEl.className = 'font-mono text-mono-sm text-text-secondary';
+        metaEl.textContent = meta;
+        header.appendChild(roleEl);
+        header.appendChild(metaEl);
+
+        const bodyEl = document.createElement('p');
+        bodyEl.className = 'font-body text-body-sm text-on-surface';
+        bodyEl.textContent = text;
+
+        card.appendChild(header);
+        card.appendChild(bodyEl);
+
+        if (allowConfirmFix) {
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center justify-end pt-gutter-xs border-t border-outline';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-gutter-sm py-0.5 rounded bg-surface-secondary border border-outline text-success hover:border-success font-label text-label-sm';
+          btn.textContent = 'Stage Fix in Demo';
+          btn.addEventListener('click', () => {
+            const newId = `MEM-${413 + memories.length}`;
+            memories.unshift({
+              memId: newId,
+              source: 'Session Demo',
+              relevance: '95%',
+              category: 'Successful fixes',
+              title: suggestedFix.slice(0, 68),
+              body: suggestedFix,
+              fix: suggestedFix
+            });
+            saveMemories(memories);
+            refreshAgentBadge();
+            btn.textContent = `Staged (${newId} · Session Only)`;
+            btn.disabled = true;
+          });
+          actions.appendChild(btn);
+          card.appendChild(actions);
+        }
+
+        chatLog.appendChild(card);
+      }
+
+      function handleAgentPrompt(promptText) {
+        const clean = promptText.trim();
+        if (!clean) return;
+        const codeCtx = includeEditorCode && codeEditor.value.trim() ? ' [with Editor Code]' : '';
+        appendChatMessage('user', codeCtx || 'Prompt', clean, false);
+
+        const recalled = recallRelated(clean);
+        const isNewIncident = /investigate|fail|error|bug|crash|500|race/i.test(clean) && recalled.length === 0;
+
+        if (isNewIncident) {
+          const newId = `MEM-${413 + memories.length}`;
+          memories.unshift({
+            memId: newId,
+            source: 'Session Demo',
+            relevance: '91%',
+            category: 'Repeated bugs',
+            title: clean.slice(0, 68),
+            body: clean,
+            fix: 'Pending verification'
+          });
+          saveMemories(memories);
+          refreshAgentBadge();
+          appendChatMessage(
+            'agent',
+            `Simulated Retain · ${newId}`,
+            `Analyzed and staged new incident as ${newId} (session demo only — not saved permanently).`,
+            true,
+            `Resolved: ${clean}`
+          );
+        } else if (recalled.length > 0) {
+          const top = recalled[0];
+          const reply = `Recalled ${top.memId} (Source: ${top.source || 'Sample'} · ${top.relevance || '96%'} relevance) "${top.title}". ${top.body} Proposed fix: ${top.fix || 'Apply idempotency & concurrency guard.'}`;
+          appendChatMessage('agent', `Simulated Recall · ${recalled.map((r) => r.memId).join(', ')}`, reply, true, top.fix || top.body);
+        } else {
+          const newId = `MEM-${413 + memories.length}`;
+          memories.unshift({
+            memId: newId,
+            source: 'Session Demo',
+            relevance: '88%',
+            category: 'Developer observations',
+            title: clean.slice(0, 68),
+            body: clean,
+            fix: 'Captured from Agent Workspace'
+          });
+          saveMemories(memories);
+          refreshAgentBadge();
+          appendChatMessage(
+            'agent',
+            `Simulated Retain · ${newId}`,
+            `Generated simulated response and staged ${newId} in this browser session (resets on reload; not saved permanently).`,
+            true,
+            `Confirmed fix for: ${clean}`
+          );
+        }
+      }
+
+      if (chatForm) {
+        chatForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          handleAgentPrompt(chatInput.value);
+          chatInput.value = '';
+        });
+      }
+
+      document.querySelectorAll('.agent-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          chatInput.value = btn.getAttribute('data-agent-preset');
+          handleAgentPrompt(chatInput.value);
+          chatInput.value = '';
+        });
+      });
+    });
+  </script>
+
+
+</body></html>
