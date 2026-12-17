@@ -171,7 +171,7 @@ export function ShellLayout({
     }, {});
 
     return Object.entries(groups).map(([group, groupItems]) => (
-      <section key={group} className="flex flex-col gap-1.5">
+      <div key={group} className="flex flex-col gap-1.5">
         {!collapsed && (
           <span className="px-gutter-md pt-2 pb-1 font-label text-[10px] font-semibold tracking-[0.16em] text-text-muted">
             {group}
