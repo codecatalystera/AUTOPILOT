@@ -453,7 +453,7 @@ export function persistAuthState(next: PersistedAuthState): void {
 
 export function ensureSeededAdminAccounts(): void {
   const now = new Date().toISOString();
-  const primary = db.prepare("SELECT * FROM users WHERE email = ?").get(PRIMARY_ADMIN_EMAIL) as DbUserRow | undefined;
+  const primary = db.prepare("SELECT * FROM users WHERE email = ?").get(PRIMARY_ADMIN_EMAIL) as unknown as DbUserRow | undefined;
   if (!primary) {
     db.prepare(
       `INSERT INTO users (
@@ -473,7 +473,7 @@ export function ensureSeededAdminAccounts(): void {
   if (secondaryEmail && isValidEmail(secondaryEmail) && secondaryEmail !== PRIMARY_ADMIN_EMAIL) {
     const secondaryPassword = process.env["ADMIN_SECONDARY_PASSWORD"]?.trim();
     const passwordHash = secondaryPassword ? hashPassword(secondaryPassword) : null;
-    const existingSec = db.prepare("SELECT * FROM users WHERE email = ?").get(secondaryEmail) as DbUserRow | undefined;
+    const existingSec = db.prepare("SELECT * FROM users WHERE email = ?").get(secondaryEmail) as unknown as DbUserRow | undefined;
     if (!existingSec) {
       db.prepare(
         `INSERT INTO users (
