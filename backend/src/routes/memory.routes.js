@@ -90,7 +90,7 @@ router.post("/workspace/retain", requireInternalToken, async (req, res) => {
     `Observation: ${body.trim()}`,
     typeof fix === "string" && fix.trim() ? `Fix: ${fix.trim()}` : "",
     `Verification: ${verified === true ? "Developer marked verified after a passing run" : "Unverified observation"}`
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
   try {
     await ensureScopedBank(scope.bankId);
     await getHindsightClient().retain(scope.bankId, content, {
