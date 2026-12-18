@@ -280,33 +280,40 @@ export function AiTestingPage() {
     }
   };
 
-  const handleConfirmAgentFix = (
+  const handleConfirmAgentFix = async (
     msgId: string,
     fixText: string,
     category: MemoryCategory = "Developer observations"
   ) => {
-    const res = confirmSaveMemory({
-      origin: "AI Testing Agent",
-      title: fixText.slice(0, 68),
-      body: fixText,
-      category,
-      fix: fixText,
-      source: `AI Testing Agent · ${activeProject.name}`,
-      verifiedByPassingRun: false,
-    });
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId
-          ? {
-              ...m,
-              confirmedMemId: res.memory.memId,
-              confirmFeedback: res.duplicate
-                ? `Already saved as ${res.memory.memId}. ${res.backendError}`
-                : `Confirmed locally as ${res.memory.memId} (Unverified). ${res.backendError}`,
-            }
-          : m
-      )
-    );
+    try {
+      const res = await confirmSaveMemory({
+        origin: "AI Testing Agent",
+        title: fixText.slice(0, 68),
+        body: fixText,
+        category,
+        fix: fixText,
+        source: `AI Testing Agent · ${activeProject.name}`,
+        verifiedByPassingRun: false,
+      });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? {
+                ...m,
+                confirmedMemId: res.memory.memId,
+                confirmFeedback: res.duplicate
+                  ? `Already saved to Hindsight as ${res.memory.memId}. ${res.backendError}`
+                  : `Saved to Hindsight as ${res.memory.memId} (unverified). ${res.backendError}`,
+              }
+            : m
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Hindsight retain failed.";
+      setMessages((prev) =>
+        prev.map((m) => m.id === msgId ? { ...m, confirmFeedback: message } : m)
+      );
+    }
   };
 
   const startDiagnosticRun = async () => {
@@ -526,25 +533,33 @@ export function AiTestingPage() {
     setDraftedBugId(created.id);
   };
 
-  const handleRememberVerifiedFix = () => {
+  const handleRememberVerifiedFix = async () => {
     if (execState !== "Passed") return;
-    const res = confirmSaveMemory({
-      origin: "AI Testing Diagnostics",
-      title: `Verified: ${testName.trim() || "Stripe webhook SETNX regression check"}`,
-      body: finding.likelyCause,
-      category: "Successful fixes",
-      fix: finding.suggestedFix,
-      source: `${finding.testId} · Verified Rerun`,
-      test: finding.testId,
-      bug: draftedBugId || "QA-104",
-      relevance: "98%",
-      verifiedByPassingRun: true,
-    });
-    setRememberNotice({
-      memId: res.memory.memId,
-      duplicate: res.duplicate,
-      backendError: res.backendError,
-    });
+    try {
+      const res = await confirmSaveMemory({
+        origin: "AI Testing Diagnostics",
+        title: `Verified: ${testName.trim() || "Stripe webhook SETNX regression check"}`,
+        body: finding.likelyCause,
+        category: "Successful fixes",
+        fix: finding.suggestedFix,
+        source: `${finding.testId} · Verified Rerun`,
+        test: finding.testId,
+        bug: draftedBugId || "QA-104",
+        relevance: "98%",
+        verifiedByPassingRun: true,
+      });
+      setRememberNotice({
+        memId: res.memory.memId,
+        duplicate: res.duplicate,
+        backendError: res.backendError,
+      });
+    } catch (error) {
+      setRememberNotice({
+        memId: "NOT-SAVED",
+        duplicate: false,
+        backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.",
+      });
+    }
   };
 
   const statusMeta = (() => {
