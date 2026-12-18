@@ -1,5 +1,6 @@
 import "dotenv/config";
 import http from "node:http";
+import { isIP } from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -222,7 +223,7 @@ async function startServer() {
       JSON.stringify({
         type: "ws:connected",
         payload: {
-          connectedClients: wsClients.size,
+          connectedClients: countConnections((entry) => entry.auth.user.id === context.auth.user.id),
           serverTime: new Date().toISOString(),
         },
       })
@@ -248,7 +249,8 @@ async function startServer() {
         return;
       }
       try {
-        const message = JSON.parse(raw.toString()) as { type?: unknown };
+        const messageText = Array.isArray(raw) ? Buffer.concat(raw).toString("utf8") : Buffer.from(raw as Buffer | ArrayBuffer).toString("utf8");
+        const message = JSON.parse(messageText) as { type?: unknown };
         if (
           !message ||
           typeof message !== "object" ||
@@ -321,6 +323,21 @@ async function startServer() {
       return;
     }
 
+    // The reverse proxy appends the real client address to X-Forwarded-For.
+    // Use the right-most valid address; fall back to the transport peer.
+    const forwardedFor = request.headers["x-forwarded-for"];
+    const forwardedCandidate = typeof forwardedFor === "string"
+      ? forwardedFor.split(",").map((value) => value.trim()).at(-1)
+      : undefined;
+    const ipAddress = forwardedCandidate && isIP(forwardedCandidate)
+      ? forwardedCandidate
+      : request.socket.remoteAddress || "unknown";
+    // Rate-limit before database-backed session lookup to reduce handshake abuse.
+    if (!wsAttemptLimiter.allow(ipAddress)) {
+      rejectUpgrade(socket, 429, "Too many WebSocket connection attempts");
+      return;
+    }
+
     if (!isAllowedWebSocketOrigin(request.headers.origin, allowedWsOrigins)) {
       rejectUpgrade(socket, 403, "WebSocket origin is not allowed");
       return;
@@ -333,15 +350,9 @@ async function startServer() {
       return;
     }
 
-    const ipAddress = request.socket.remoteAddress || "unknown";
-    if (!wsAttemptLimiter.allow(ipAddress)) {
-      rejectUpgrade(socket, 429, "Too many WebSocket connection attempts");
-      return;
-    }
-
     const maxTotal = Number(process.env["WS_MAX_CONNECTIONS"]) || 250;
     const maxPerUser = Number(process.env["WS_MAX_CONNECTIONS_PER_USER"]) || 4;
-    const maxPerIp = Number(process.env["WS_MAX_CONNECTIONS_PER_IP"]) || 10;
+    const maxPerIp = Number(process.env["WS_MAX_CONNECTIONS_PER_IP"]) || 50;
     if (
       wsClients.size >= maxTotal ||
       countConnections((entry) => entry.auth.user.id === auth.user.id) >= maxPerUser ||
