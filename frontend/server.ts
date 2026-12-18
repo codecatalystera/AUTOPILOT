@@ -301,7 +301,7 @@ async function startServer() {
         const metadata = item.metadata && typeof item.metadata === "object"
           ? item.metadata as Record<string, unknown>
           : {};
-        const body = String(item.text || item.content || item.memory || "");
+        const body = String(item.text || item.content || item.memory || JSON.stringify(value));
         return {
           memId: String(metadata.memId || item.id || item.memory_id || `HINDSIGHT-${index + 1}`),
           title: String(metadata.title || body.slice(0, 96) || "Hindsight memory"),
