@@ -11,6 +11,16 @@ const authStatePath = path.resolve(
   process.env["AUTH_STATE_PATH"] || path.join(rootDir, ".autopilot-auth.json")
 );
 const databaseUrl = process.env["DATABASE_URL"];
+const dryRun = process.argv.includes("--dry-run");
+
+const AUTH_STATE_COLUMNS = [
+  "singleton_key",
+  "team_code_salt",
+  "team_code_hash",
+  "team_code_updated_at",
+  "totp_secret",
+  "updated_at",
+] as const;
 
 const TABLES = [
   "users",
@@ -26,6 +36,11 @@ const TABLES = [
   "admin_totp_secrets",
 ] as const;
 
+type SourceTable = {
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+};
+
 type AuthState = {
   teamCodeSalt: string;
   teamCodeHash: string;
@@ -40,14 +55,104 @@ function quoteIdentifier(value: string): string {
   return `"${value}"`;
 }
 
+function readSourceTable(
+  sqlite: DatabaseSync,
+  table: (typeof TABLES)[number]
+): SourceTable {
+  const exists = sqlite
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(table);
+  if (!exists) {
+    throw new Error(`Required SQLite table is missing: ${table}`);
+  }
+
+  const columns = (
+    sqlite.prepare(`PRAGMA table_info(${quoteIdentifier(table)})`).all() as Array<{
+      name: string;
+    }>
+  ).map((column) => column.name);
+
+  if (columns.length === 0) {
+    throw new Error(`SQLite table has no readable columns: ${table}`);
+  }
+
+  const rows = sqlite
+    .prepare(`SELECT * FROM ${quoteIdentifier(table)}`)
+    .all() as Array<Record<string, unknown>>;
+
+  for (const [index, row] of rows.entries()) {
+    const rowColumns = Object.keys(row).sort();
+    const expectedColumns = [...columns].sort();
+    if (
+      rowColumns.length !== expectedColumns.length ||
+      rowColumns.some((column, columnIndex) => column !== expectedColumns[columnIndex])
+    ) {
+      throw new Error(
+        `SQLite row shape mismatch in ${table} at row ${index + 1}; refusing migration.`
+      );
+    }
+  }
+
+  return { columns, rows };
+}
+
+async function assertPostgresColumnsMatch(
+  client: PoolClient,
+  table: (typeof TABLES)[number],
+  sourceColumns: string[]
+): Promise<void> {
+  const result = await client.query<{ column_name: string }>(
+    `SELECT column_name
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = $1
+      ORDER BY ordinal_position`,
+    [table]
+  );
+  const destinationColumns = result.rows.map((row) => row.column_name);
+
+  if (destinationColumns.length === 0) {
+    throw new Error(`Destination table public.${table} is missing or has no columns.`);
+  }
+
+  const sourceSet = new Set(sourceColumns);
+  const destinationSet = new Set(destinationColumns);
+  const missing = sourceColumns.filter((column) => !destinationSet.has(column));
+  const unexpected = destinationColumns.filter((column) => !sourceSet.has(column));
+
+  if (missing.length > 0 || unexpected.length > 0) {
+    throw new Error(
+      `Schema mismatch for public.${table}. Missing in PostgreSQL: ${missing.join(", ") || "none"}; unexpected in PostgreSQL: ${unexpected.join(", ") || "none"}. No rows were written.`
+    );
+  }
+}
+
+async function assertSystemAuthStateColumnsMatch(client: PoolClient): Promise<void> {
+  const result = await client.query<{ column_name: string }>(
+    `SELECT column_name
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'system_auth_state'
+      ORDER BY ordinal_position`
+  );
+  const destinationColumns = result.rows.map((row) => row.column_name);
+  const expected = new Set<string>(AUTH_STATE_COLUMNS);
+  const actual = new Set(destinationColumns);
+  const missing = AUTH_STATE_COLUMNS.filter((column) => !actual.has(column));
+  const unexpected = destinationColumns.filter((column) => !expected.has(column));
+
+  if (missing.length > 0 || unexpected.length > 0) {
+    throw new Error(
+      `Schema mismatch for public.system_auth_state. Missing in PostgreSQL: ${missing.join(", ") || "none"}; unexpected in PostgreSQL: ${unexpected.join(", ") || "none"}. No rows were written.`
+    );
+  }
+}
+
 async function insertRows(
   client: PoolClient,
   table: (typeof TABLES)[number],
+  columns: string[],
   rows: Array<Record<string, unknown>>
 ): Promise<number> {
   if (rows.length === 0) return 0;
-  const columns = Object.keys(rows[0]);
-  if (columns.length === 0) return 0;
 
   const columnSql = columns.map(quoteIdentifier).join(", ");
   const tableSql = `public.${quoteIdentifier(table)}`;
@@ -98,50 +203,57 @@ async function main(): Promise<void> {
     throw new Error("Auth state file is incomplete; refusing to migrate authentication state.");
   }
 
-  const sqlite = new DatabaseSync(sqlitePath);
+  const sqlite = new DatabaseSync(sqlitePath, { readOnly: true });
   const pool = new Pool({
     connectionString: databaseUrl,
     max: 1,
     connectionTimeoutMillis: 10_000,
     ssl: { rejectUnauthorized: true },
-    application_name: "autopilot-sqlite-migration",
+    application_name: dryRun
+      ? "autopilot-sqlite-migration-dry-run"
+      : "autopilot-sqlite-migration",
   });
 
   try {
-    const sourceRows = new Map<string, Array<Record<string, unknown>>>();
+    const sourceTables = new Map<string, SourceTable>();
     for (const table of TABLES) {
-      const exists = sqlite
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-        .get(table);
-      if (!exists) throw new Error(`Required SQLite table is missing: ${table}`);
-      sourceRows.set(
-        table,
-        sqlite.prepare(`SELECT * FROM ${quoteIdentifier(table)}`).all() as Array<Record<string, unknown>>
-      );
+      sourceTables.set(table, readSourceTable(sqlite, table));
     }
 
     const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      // A dry run is explicitly read-only and does not acquire table locks.
+      await client.query(dryRun ? "BEGIN READ ONLY" : "BEGIN");
       try {
-        // Prevent concurrent writes while checking and populating the empty destination.
-        const lockTargets = [
-          ...TABLES.map((table) => `public.${quoteIdentifier(table)}`),
-          "public.system_auth_state",
-        ];
-        await client.query(`LOCK TABLE ${lockTargets.join(", ")} IN ACCESS EXCLUSIVE MODE`);
+        if (!dryRun) {
+          // Prevent writes while checking and populating the empty destination.
+          const lockTargets = [
+            ...TABLES.map((table) => `public.${quoteIdentifier(table)}`),
+            "public.system_auth_state",
+          ];
+          await client.query(`LOCK TABLE ${lockTargets.join(", ")} IN ACCESS EXCLUSIVE MODE`);
+        }
 
-        // A non-empty destination is never overwritten or merged implicitly.
+        // Validate the full column shape before any insert is attempted.
+        for (const table of TABLES) {
+          const source = sourceTables.get(table);
+          if (!source) throw new Error(`Source table was not loaded: ${table}`);
+          await assertPostgresColumnsMatch(client, table, source.columns);
+        }
+        await assertSystemAuthStateColumnsMatch(client);
+
         for (const table of TABLES) {
           const result = await client.query<{ count: string }>(
             `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
           );
-          if (Number(result.rows[0]?.count || 0) !== 0) {
+          const count = Number(result.rows[0]?.count || 0);
+          if (count !== 0) {
             throw new Error(
               `Destination table public.${table} is not empty. Migration stopped without changing data.`
             );
           }
         }
+
         const authCount = await client.query<{ count: string }>(
           "SELECT count(*)::text AS count FROM public.system_auth_state"
         );
@@ -151,9 +263,24 @@ async function main(): Promise<void> {
           );
         }
 
-        const counts: Record<string, number> = {};
+        const sourceCounts: Record<string, number> = {};
         for (const table of TABLES) {
-          counts[table] = await insertRows(client, table, sourceRows.get(table) || []);
+          sourceCounts[table] = sourceTables.get(table)?.rows.length ?? 0;
+        }
+
+        if (dryRun) {
+          await client.query("ROLLBACK");
+          console.log("SQLite to PostgreSQL migration preflight passed (read-only; no rows written).");
+          console.table(sourceCounts);
+          console.log("system_auth_state: 1 row is ready to migrate; values were validated but not written.");
+          return;
+        }
+
+        const insertedCounts: Record<string, number> = {};
+        for (const table of TABLES) {
+          const source = sourceTables.get(table);
+          if (!source) throw new Error(`Source table was not loaded: ${table}`);
+          insertedCounts[table] = await insertRows(client, table, source.columns, source.rows);
         }
 
         await client.query(
@@ -172,17 +299,30 @@ async function main(): Promise<void> {
           const result = await client.query<{ count: string }>(
             `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
           );
-          if (Number(result.rows[0]?.count || 0) !== counts[table]) {
+          if (Number(result.rows[0]?.count || 0) !== insertedCounts[table]) {
             throw new Error(`Post-migration row-count verification failed for ${table}.`);
           }
+        }
+        const migratedAuthCount = await client.query<{ count: string }>(
+          "SELECT count(*)::text AS count FROM public.system_auth_state"
+        );
+        if (Number(migratedAuthCount.rows[0]?.count || 0) !== 1) {
+          throw new Error("Post-migration row-count verification failed for system_auth_state.");
         }
 
         await client.query("COMMIT");
         console.log("SQLite to PostgreSQL migration completed.");
-        console.table(counts);
+        console.table(insertedCounts);
         console.log("system_auth_state: 1 row migrated; existing team-code and TOTP values preserved.");
       } catch (error) {
-        await client.query("ROLLBACK");
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          console.error(
+            "Migration rollback failed:",
+            rollbackError instanceof Error ? rollbackError.message : "Unknown rollback error"
+          );
+        }
         throw error;
       }
     } finally {
@@ -196,7 +336,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   console.error(
-    "SQLite to PostgreSQL migration failed:",
+    dryRun ? "SQLite to PostgreSQL migration preflight failed:" : "SQLite to PostgreSQL migration failed:",
     error instanceof Error ? error.message : "Unknown error"
   );
   process.exitCode = 1;
