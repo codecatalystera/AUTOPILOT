@@ -87,7 +87,7 @@ export interface SafeUserDTO {
   adminTier: "Super Admin" | "Admin" | null;
   isAdmin: boolean;
   status: "active" | "inactive" | "suspended";
-  primaryProvider: "email" | "google" | "github" | "apple";
+  primaryProvider: "email" | "google" | "github" | "apple" | "supabase";
   createdAt: string;
   lastLoginAt: string | null;
   linkedProviders: string[];
