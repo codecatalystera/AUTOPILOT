@@ -1998,7 +1998,7 @@ export function registerAuthRoutes(
   // REAL FEEDBACK & HINDSIGHT TELEMETRY INGESTION (For Real Admin Metrics)
   // =========================================================================
 
-  app.post("/api/feedback", (req, res) => {
+  app.post("/api/feedback", requireAuth, (req, res) => {
     if (!enforceCookieMutationOrigin(req, res)) return;
     const auth = getAuthFromRequest(req);
     const { rating, category, message } = req.body as {
@@ -2039,7 +2039,7 @@ export function registerAuthRoutes(
     return res.status(201).json({ id, submitted: true });
   });
 
-  app.post("/api/hindsight/record", (req, res) => {
+  app.post("/api/hindsight/record", requireAuth, (req, res) => {
     if (!enforceCookieMutationOrigin(req, res)) return;
     const auth = getAuthFromRequest(req);
     const { operation, status, latencyMs, projectId, memoryId, errorMessage, metadata } =
