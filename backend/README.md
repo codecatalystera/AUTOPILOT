@@ -35,6 +35,10 @@ npm test
 
 The API starts at `http://localhost:5000` by default. Except for `GET /api/health`, API routes require the `x-autopilot-internal-key` header to match `AUTOPILOT_INTERNAL_API_KEY`.
 
+## Workspace memory request protection
+
+The per-user workspace retain, recall, and reflect routes share a process-local fixed-window limit of 60 operations per minute. The limiter bounds its client-key table and fails closed if its key budget is exhausted. The in-memory Hindsight bank-readiness cache is an LRU capped at 5,000 entries; eviction only causes a later idempotent bank-existence check and does not delete remote memories. These are per-instance safeguards, not distributed quotas. Use an edge/WAF limit and shared rate-limit storage for multi-instance deployments.
+
 ## Endpoints
 
 ### Health
