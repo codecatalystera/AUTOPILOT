@@ -100,13 +100,13 @@ export function AnalyticsPage() {
     ): CoverageDatum => {
       const livePassed = runs.filter((r) => r.status === "Passed").length;
       const liveFailed = runs.filter((r) => r.status === "Failed").length;
-      const passed = basePassed + livePassed;
-      const failed = baseFailed + liveFailed;
+      const passed = (isDemoWorkspace ? basePassed : 0) + livePassed;
+      const failed = (isDemoWorkspace ? baseFailed : 0) + liveFailed;
       const total = passed + failed;
       const passRatePct = Number(((passed / Math.max(1, total)) * 100).toFixed(1));
-      const coveragePct = Number(
-        Math.min(99, baseCoverage + Math.min(8, livePassed * 1.4 - liveFailed * 0.6)).toFixed(1)
-      );
+      const coveragePct = isDemoWorkspace
+        ? Number(Math.min(99, baseCoverage + Math.min(8, livePassed * 1.4 - liveFailed * 0.6)).toFixed(1))
+        : 0;
       return {
         tier,
         coveragePct,
@@ -124,7 +124,7 @@ export function AnalyticsPage() {
       computeTier("Integration", integrationRuns, 38, 8, 76.2, 85, "Bug repros, webhooks & Hindsight scenarios"),
       computeTier("E2E", e2eRuns, 21, 5, 69.5, 80, "Requirements & generated multi-step suites"),
     ];
-  }, [testRuns]);
+  }, [testRuns, isDemoWorkspace]);
 
   const overallCoveragePct = useMemo(() => {
     const weighted =
@@ -135,7 +135,7 @@ export function AnalyticsPage() {
   }, [coverageBreakdown]);
 
   const severityBreakdown = useMemo(() => {
-    const base = { Critical: 5, High: 9, Medium: 11, Low: 5 };
+    const base = isDemoWorkspace ? { Critical: 5, High: 9, Medium: 11, Low: 5 } : { Critical: 0, High: 0, Medium: 0, Low: 0 };
     bugs.forEach((b) => {
       base[b.severity] = (base[b.severity] || 0) + 1;
     });
@@ -150,7 +150,7 @@ export function AnalyticsPage() {
         { label: "Low", count: base.Low, pct: pct(base.Low), barClass: "bg-primary", textClass: "text-text-secondary", dotClass: "" },
       ],
     };
-  }, [bugs]);
+  }, [bugs, isDemoWorkspace]);
 
   const verifiedFixesCount = useMemo(
     () => memories.filter((m) => m.category === "Successful fixes").length,
