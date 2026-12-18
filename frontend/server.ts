@@ -8,7 +8,14 @@ import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
 import { checkRateLimit, getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
-import { recordAiRequestLog } from "./server/db.ts";
+import { recordAiRequestLog, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
+import { SESSION_COOKIE_NAME } from "./server/oauth.ts";
+import {
+  createFixedWindowRateLimiter,
+  getAllowedWebSocketOrigins,
+  getSessionTokenFromUpgrade,
+  isAllowedWebSocketOrigin,
+} from "./server/websocketSecurity.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -133,21 +140,83 @@ async function startServer() {
   app.use(cookieParser());
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ noServer: true });
-  const wsClients = new Set<WebSocket>();
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxRequestsPerSocket = 1_000;
+
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 16 * 1024,
+    perMessageDeflate: false,
+  });
+  type WsClientContext = {
+    auth: AuthenticatedContext;
+    sessionToken: string;
+    ipAddress: string;
+    lastSessionCheckAt: number;
+    messageWindowStartedAt: number;
+    messageCount: number;
+    isAlive: boolean;
+  };
+  const wsClients = new Map<WebSocket, WsClientContext>();
+  const pendingUpgradeAuth = new WeakMap<http.IncomingMessage, WsClientContext>();
+  const allowedWsOrigins = getAllowedWebSocketOrigins({
+    appUrl: process.env["APP_URL"],
+    configuredOrigins: process.env["WS_ALLOWED_ORIGINS"],
+    isProduction,
+  });
+  const wsAttemptLimiter = createFixedWindowRateLimiter(30, 5 * 60_000, 10_000);
+
+  const rejectUpgrade = (socket: import("node:stream").Duplex, status: number, message: string) => {
+    if (socket.destroyed) return;
+    socket.write(
+      `HTTP/1.1 ${status} ${status === 401 ? "Unauthorized" : status === 403 ? "Forbidden" : status === 429 ? "Too Many Requests" : status === 503 ? "Service Unavailable" : "Not Found"}\r\n` +
+      "Connection: close\r\n" +
+      "Content-Type: text/plain; charset=utf-8\r\n" +
+      "Cache-Control: no-store\r\n" +
+      `Content-Length: ${Buffer.byteLength(message)}\r\n\r\n` +
+      message
+    );
+    socket.destroy();
+  };
+
+  const countConnections = (predicate: (context: WsClientContext) => boolean) => {
+    let count = 0;
+    for (const context of wsClients.values()) {
+      if (predicate(context)) count += 1;
+    }
+    return count;
+  };
 
   const broadcastWs = (event: { type: string; payload: unknown }) => {
     const serialized = JSON.stringify({ ...event, ts: new Date().toISOString() });
-    for (const client of wsClients) {
-      if (client.readyState === WebSocket.OPEN) {
+    // Registration, feedback, and Hindsight telemetry are administrative events.
+    // Never fan them out to ordinary developer sessions.
+    for (const [client, context] of wsClients) {
+      if (
+        context.auth.isAdminSession &&
+        context.auth.user.role === "admin" &&
+        context.auth.user.email_verified &&
+        client.readyState === WebSocket.OPEN
+      ) {
+        if (client.bufferedAmount > 256 * 1024) {
+          client.close(1013, "Slow consumer");
+          continue;
+        }
         client.send(serialized);
       }
     }
   };
 
-  wss.on("connection", (ws) => {
-    wsClients.add(ws);
-    (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
+  wss.on("connection", (ws, request) => {
+    const context = pendingUpgradeAuth.get(request);
+    if (!context) {
+      ws.close(1008, "Authentication required");
+      return;
+    }
+    wsClients.set(ws, context);
+    context.isAlive = true;
 
     ws.send(
       JSON.stringify({
@@ -160,55 +229,142 @@ async function startServer() {
     );
 
     ws.on("pong", () => {
-      (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
+      context.isAlive = true;
     });
 
-    ws.on("message", (raw) => {
+    ws.on("message", (raw, isBinary) => {
+      const now = Date.now();
+      if (isBinary) {
+        ws.close(1003, "Text messages only");
+        return;
+      }
+      if (now - context.messageWindowStartedAt >= 60_000) {
+        context.messageWindowStartedAt = now;
+        context.messageCount = 0;
+      }
+      context.messageCount += 1;
+      if (context.messageCount > 60) {
+        ws.close(1008, "Message rate limit exceeded");
+        return;
+      }
       try {
-        const msg = JSON.parse(String(raw)) as { type?: string };
-        if (msg.type === "ping") {
-          ws.send(JSON.stringify({ type: "pong", ts: new Date().toISOString() }));
+        const message = JSON.parse(raw.toString()) as { type?: unknown };
+        if (
+          !message ||
+          typeof message !== "object" ||
+          Array.isArray(message) ||
+          message.type !== "ping" ||
+          Object.keys(message).length !== 1
+        ) {
+          ws.close(1008, "Unsupported message");
+          return;
         }
+        ws.send(JSON.stringify({ type: "pong", ts: new Date().toISOString() }));
       } catch {
-        // Ignore malformed client frames safely
+        ws.close(1007, "Invalid JSON message");
       }
     });
 
-    ws.on("close", () => {
-      wsClients.delete(ws);
-    });
-
-    ws.on("error", () => {
-      wsClients.delete(ws);
-    });
+    const removeClient = () => wsClients.delete(ws);
+    ws.on("close", removeClient);
+    ws.on("error", removeClient);
   });
 
   const heartbeatInterval = setInterval(() => {
-    for (const ws of wsClients) {
-      const tracked = ws as WebSocket & { isAlive?: boolean };
-      if (tracked.isAlive === false) {
+    const now = Date.now();
+    for (const [ws, context] of wsClients) {
+      if (context.isAlive === false) {
         wsClients.delete(ws);
         ws.terminate();
         continue;
       }
-      tracked.isAlive = false;
+
+      // Re-check the persisted session so logout, revocation, suspension, and
+      // expiry terminate long-lived sockets instead of preserving stale access.
+      if (now - context.lastSessionCheckAt >= 60_000) {
+        context.lastSessionCheckAt = now;
+        const currentAuth = resolveSessionByRawToken(context.sessionToken);
+        if (
+          !currentAuth ||
+          currentAuth.sessionId !== context.auth.sessionId ||
+          currentAuth.user.id !== context.auth.user.id ||
+          !currentAuth.user.email_verified
+        ) {
+          wsClients.delete(ws);
+          ws.close(1008, "Session expired or revoked");
+          continue;
+        }
+        context.auth = currentAuth;
+      }
+
+      context.isAlive = false;
       if (ws.readyState === WebSocket.OPEN) {
         ws.ping();
       }
     }
-  }, 20000);
+  }, 20_000);
 
-  wss.on("close", () => {
+  wss.on("close", () => clearInterval(heartbeatInterval));
+  server.on("close", () => {
     clearInterval(heartbeatInterval);
+    for (const ws of wsClients.keys()) ws.terminate();
+    wsClients.clear();
   });
 
   server.on("upgrade", (request, socket, head) => {
+    socket.on("error", () => undefined);
+    socket.setTimeout(10_000, () => socket.destroy());
+
     const urlPath = (request.url || "").split("?")[0];
-    if (urlPath === "/ws" || urlPath === "/ws/") {
-      wss.handleUpgrade(request, socket, head, (ws) => {
-        wss.emit("connection", ws, request);
-      });
+    if (urlPath !== "/ws" && urlPath !== "/ws/") {
+      rejectUpgrade(socket, 404, "Not found");
+      return;
     }
+
+    if (!isAllowedWebSocketOrigin(request.headers.origin, allowedWsOrigins)) {
+      rejectUpgrade(socket, 403, "WebSocket origin is not allowed");
+      return;
+    }
+
+    const sessionToken = getSessionTokenFromUpgrade(request.headers, SESSION_COOKIE_NAME);
+    const auth = resolveSessionByRawToken(sessionToken);
+    if (!sessionToken || !auth || !auth.user.email_verified) {
+      rejectUpgrade(socket, 401, "Authentication required");
+      return;
+    }
+
+    const ipAddress = request.socket.remoteAddress || "unknown";
+    if (!wsAttemptLimiter.allow(ipAddress)) {
+      rejectUpgrade(socket, 429, "Too many WebSocket connection attempts");
+      return;
+    }
+
+    const maxTotal = Number(process.env["WS_MAX_CONNECTIONS"]) || 250;
+    const maxPerUser = Number(process.env["WS_MAX_CONNECTIONS_PER_USER"]) || 4;
+    const maxPerIp = Number(process.env["WS_MAX_CONNECTIONS_PER_IP"]) || 10;
+    if (
+      wsClients.size >= maxTotal ||
+      countConnections((entry) => entry.auth.user.id === auth.user.id) >= maxPerUser ||
+      countConnections((entry) => entry.ipAddress === ipAddress) >= maxPerIp
+    ) {
+      rejectUpgrade(socket, 503, "WebSocket connection capacity reached");
+      return;
+    }
+
+    const now = Date.now();
+    pendingUpgradeAuth.set(request, {
+      auth,
+      sessionToken,
+      ipAddress,
+      lastSessionCheckAt: now,
+      messageWindowStartedAt: now,
+      messageCount: 0,
+      isAlive: true,
+    });
+    socket.setTimeout(0);
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit("connection", ws, request);
+    });
   });
 
   app.get("/api/health", (_req, res) => {
