@@ -246,6 +246,8 @@ export function MemoryCenterPage() {
 
   return (
     <ShellLayout breadcrumbLabel="Memory Center" searchPlaceholder="Search memories, tests, or bugs...">
+      {["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core" && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Seeded example memories are shown in this default workspace. New Retain actions are stored in remote Hindsight; seeded examples are not remote-retained memories.</div>}
+
       {/* Header & Service State Switcher */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
