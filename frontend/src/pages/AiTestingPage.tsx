@@ -218,7 +218,10 @@ export function AiTestingPage() {
 
     const wantsTestGeneration =
       /\b(generate|create|write|prepare)\b[\s\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
-      /\b(test cases?|test suite)\b[\s\S]*\b(generate|create|write)\b/i.test(clean);
+      /\b(test cases?|test suite)\b[\s\S]*\b(generate|create|write)\b/i.test(clean) ||
+      (/\b(test|testing)\b/i.test(clean) &&
+        /\b(page|form|login|sign[\s-]?in|authentication|endpoint|api|feature|workflow|flow)\b/i.test(clean) &&
+        /\b(with|cover|include|valid|invalid|empty|expected|cases?)\b/i.test(clean));
     const endpoint = wantsTestGeneration ? "/api/ai/generate-tests" : "/api/ai/agent";
 
     try {
