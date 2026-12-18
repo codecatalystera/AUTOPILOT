@@ -249,7 +249,11 @@ async function startServer() {
         return;
       }
       try {
-        const messageText = Array.isArray(raw) ? Buffer.concat(raw).toString("utf8") : Buffer.from(raw as Buffer | ArrayBuffer).toString("utf8");
+        const messageText = Array.isArray(raw)
+          ? Buffer.concat(raw).toString("utf8")
+          : Buffer.isBuffer(raw)
+            ? raw.toString("utf8")
+            : Buffer.from(raw as ArrayBuffer).toString("utf8");
         const message = JSON.parse(messageText) as { type?: unknown };
         if (
           !message ||
@@ -323,7 +327,8 @@ async function startServer() {
 
   server.on("upgrade", (request, socket, head) => {
     socket.on("error", () => undefined);
-    socket.setTimeout(10_000, () => socket.destroy());
+    const upgradeSocket = socket as import("node:net").Socket;
+    upgradeSocket.setTimeout(10_000, () => upgradeSocket.destroy());
 
     const urlPath = (request.url || "").split("?")[0];
     if (urlPath !== "/ws" && urlPath !== "/ws/") {
@@ -380,7 +385,7 @@ async function startServer() {
       messageCount: 0,
       isAlive: true,
     });
-    socket.setTimeout(0);
+    upgradeSocket.setTimeout(0);
     wss.handleUpgrade(request, socket, head, (ws) => {
       wss.emit("connection", ws, request);
     });
