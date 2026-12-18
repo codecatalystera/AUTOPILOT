@@ -285,7 +285,15 @@ async function startServer() {
       // expiry terminate long-lived sockets instead of preserving stale access.
       if (now - context.lastSessionCheckAt >= 60_000) {
         context.lastSessionCheckAt = now;
-        const currentAuth = resolveSessionByRawToken(context.sessionToken);
+        let currentAuth: AuthenticatedContext | null = null;
+        try {
+          currentAuth = resolveSessionByRawToken(context.sessionToken);
+        } catch {
+          // Fail closed if the session store cannot be checked.
+          wsClients.delete(ws);
+          ws.close(1011, "Session validation unavailable");
+          continue;
+        }
         if (
           !currentAuth ||
           currentAuth.sessionId !== context.auth.sessionId ||
