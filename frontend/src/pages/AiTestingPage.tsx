@@ -269,8 +269,8 @@ export function AiTestingPage() {
           text: top
             ? `${errMsg} Scoped Hindsight recall matched ${top.memId} (${top.source}, ${top.date}): "${top.title}". ${
                 top.fix || top.body
-              } (Note: ${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint} is not yet implemented on backend.)`
-            : `${errMsg} Could not recall from backend (${MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint} is missing and no scoped local match was found).`,
+              } `
+            : `${errMsg} Groq analysis failed. No matching scoped local memory was found; Hindsight recall is available separately through the configured workspace endpoint.`,
           suggestedFix: top?.fix || top?.body,
           category: top?.category || "Developer observations",
         },
@@ -1143,7 +1143,6 @@ export function AiTestingPage() {
                     <span className="text-secondary">Missing Backend Contracts:</span>
                     <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>
                     <span>• {MISSING_BACKEND_CAPABILITIES.hindsightSave.endpoint}</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint}</span>
                     <span>• {MISSING_BACKEND_CAPABILITIES.authIsolation.endpoint}</span>
                   </div>
                 )}

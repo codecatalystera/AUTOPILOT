@@ -55,7 +55,7 @@ function getGroqClient(): { interactions: { create: (input: GroqInteractionInput
             model: process.env["GROQ_MODEL"] || input.model || "openai/gpt-oss-120b",
             temperature: 0.2,
             messages: [
-              ...(input.system_instruction ? [{ role: "system", content: input.system_instruction }] : []),
+              ...(input.system_instruction ? [{ role: "system", content: `${input.system_instruction}\n\nReturn only a valid JSON object. Do not include Markdown fences or prose outside the JSON object.` }] : [{ role: "system", content: "Return only a valid JSON object. Do not include Markdown fences or prose outside the JSON object." }]),
               { role: "user", content: textInput },
             ],
             response_format: { type: "json_object" },
