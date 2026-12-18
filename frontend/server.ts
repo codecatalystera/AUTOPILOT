@@ -694,11 +694,23 @@ async function startServer() {
         relatedTest?: string;
       };
 
+      const remoteMemories = await recallWorkspaceMemories(
+        req,
+        `${bugId || ""} ${title || ""} ${description || ""} ${relatedTest || ""}`
+      );
+      const memoryContext = remoteMemories
+        .map((memory) => `- ${memory.memId}: ${memory.title}. ${memory.body} Fix: ${memory.fix || "N/A"}`)
+        .join("\n");
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are a root cause analysis specialist. Explain why the defect occurred, produce a 3-step probable cause chain, and specify exact files/mechanisms to investigate.",
-        input: `Bug: ${bugId || "QA-104"} - ${title || "Defect"}\nRelated Test: ${relatedTest || "TEST-209"}\nDetails: ${description || "Failure under concurrent execution."}`,
+          "You are a root cause analysis specialist. Explain why the defect occurred, produce a 3-step probable cause chain, and specify exact files/mechanisms to investigate. Use relevant scoped Hindsight memories as supporting context, not as proof.",
+        input: [
+          `Bug: ${bugId || "QA-104"} - ${title || "Defect"}`,
+          `Related Test: ${relatedTest || "TEST-209"}`,
+          `Details: ${description || "Failure under concurrent execution."}`,
+          memoryContext ? `Scoped Hindsight memories:\n${memoryContext}` : "",
+        ].filter(Boolean).join("\n"),
         store: false,
         response_format: {
           type: "text",
