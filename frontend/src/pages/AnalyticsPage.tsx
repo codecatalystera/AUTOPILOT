@@ -115,7 +115,9 @@ export function AnalyticsPage() {
         failed,
         total,
         targetPct,
-        scopeNote,
+        scopeNote: isDemoWorkspace
+          ? scopeNote
+          : "Coverage instrumentation is not connected; no measured coverage percentage is available.",
       };
     };
 
