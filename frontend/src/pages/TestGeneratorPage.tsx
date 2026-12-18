@@ -66,6 +66,7 @@ export function TestGeneratorPage() {
   const [assistantError, setAssistantError] = useState<string | null>(null);
   const [customAssistantPrompt, setCustomAssistantPrompt] = useState("");
   const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
+  const [savingPattern, setSavingPattern] = useState(false);
 
   const handleGenerateCases = async () => {
     if (!prompt.trim() || generating) return;
@@ -160,21 +161,28 @@ export function TestGeneratorPage() {
     );
   };
 
-  const handleConfirmSaveSuite = () => {
-    if (cases.length === 0) return;
-    const res = confirmSaveMemory({
-      origin: "Test Generator",
-      title: `Suite Spec: ${suiteName}`,
-      body: `Generated ${cases.length} cases for ${activeTab}: ${prompt.trim().slice(0, 180)}`,
-      category: "Testing patterns",
-      source: `Test Generator · ${activeProject.name}`,
-      verifiedByPassingRun: false,
-    });
-    setConfirmMsg(
-      `${res.duplicate ? `Duplicate merged (${res.memory.memId}). ` : `Saved locally as ${res.memory.memId}. `}${
-        res.backendError
-      }`
-    );
+  const handleConfirmSaveSuite = async () => {
+    if (cases.length === 0 || savingPattern) return;
+    setSavingPattern(true);
+    try {
+      const res = await confirmSaveMemory({
+        origin: "Test Generator",
+        title: `Suite Spec: ${suiteName}`,
+        body: `Generated ${cases.length} cases for ${activeTab}: ${prompt.trim().slice(0, 180)}`,
+        category: "Testing patterns",
+        source: `Test Generator · ${activeProject.name}`,
+        verifiedByPassingRun: false,
+      });
+      setConfirmMsg(
+        (res.duplicate
+          ? "Duplicate merged (" + res.memory.memId + "). "
+          : "Saved to Hindsight as " + res.memory.memId + ". ") + res.backendError
+      );
+    } catch (error) {
+      setConfirmMsg(error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.");
+    } finally {
+      setSavingPattern(false);
+    }
   };
 
   const handleAskAssistant = async (promptText: string) => {
@@ -323,11 +331,11 @@ export function TestGeneratorPage() {
               <button
                 type="button"
                 onClick={handleConfirmSaveSuite}
-                disabled={cases.length === 0}
+                disabled={cases.length === 0 || savingPattern}
                 className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-secondary hover:border-secondary font-label text-label-sm"
               >
                 <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Confirm &amp; Save Pattern</span>
+                <span>{savingPattern ? "Saving..." : "Confirm &amp; Save Pattern"}</span>
               </button>
 
               <button
