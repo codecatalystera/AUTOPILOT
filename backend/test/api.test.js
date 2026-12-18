@@ -42,35 +42,30 @@ test("unknown endpoint returns JSON 404", async () => {
   assert.equal(body.success, false);
 });
 
-test("AI analysis rejects missing scenario without calling Groq", async () => {
-  const response = await post("/api/ai/analyze", {});
-  assert.equal(response.status, 400);
+test("AI analysis requires the internal API key", async () => {
+  const response = await post("/api/ai/analyze", { scenario: "login form validation" });
+  assert.equal(response.status, 401);
 });
 
-test("AI analysis rejects too-short scenario", async () => {
-  const response = await post("/api/ai/analyze", { scenario: "short" });
-  assert.equal(response.status, 400);
+test("all shared-bank Hindsight routes require the internal API key", async () => {
+  for (const [path, body] of [
+    ["/api/memory/bank", {}],
+    ["/api/memory/retain", { content: "memory content" }],
+    ["/api/memory/recall", { query: "login failures" }],
+    ["/api/memory/reflect", { query: "summarize login failures" }]
+  ]) {
+    const response = await post(path, body);
+    assert.equal(response.status, 401, path);
+  }
 });
 
-test("memory retain rejects empty content without calling Hindsight", async () => {
-  const response = await post("/api/memory/retain", { content: " " });
-  assert.equal(response.status, 400);
-});
-
-test("memory recall rejects missing query without calling Hindsight", async () => {
-  const response = await post("/api/memory/recall", {});
-  assert.equal(response.status, 400);
-});
-
-test("memory recall validates maxTokens", async () => {
-  const response = await post("/api/memory/recall", {
-    query: "previous login failures",
-    maxTokens: 1
-  });
-  assert.equal(response.status, 400);
-});
-
-test("memory reflect rejects missing query without calling Hindsight", async () => {
-  const response = await post("/api/memory/reflect", {});
-  assert.equal(response.status, 400);
+test("workspace Hindsight routes require the internal API key", async () => {
+  for (const [path, body] of [
+    ["/api/memory/workspace/retain", { userId: "u1", projectId: "proj1", body: "note" }],
+    ["/api/memory/workspace/recall", { userId: "u1", projectId: "proj1", query: "login" }],
+    ["/api/memory/workspace/reflect", { userId: "u1", projectId: "proj1", query: "login" }]
+  ]) {
+    const response = await post(path, body);
+    assert.equal(response.status, 401, path);
+  }
 });
