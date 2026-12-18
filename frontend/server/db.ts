@@ -623,30 +623,17 @@ export interface AuthenticatedContext {
   expiresAt: string;
 }
 
-export function resolveSessionByRawToken(rawToken: string | undefined): AuthenticatedContext | null {
-  if (!rawToken) return null;
-  const tokenHash = sha256Hex(rawToken.trim());
-  const row = db
-    .prepare(
-      `SELECT s.id AS session_id, s.is_admin_session, s.admin_tier AS session_admin_tier,
-              s.verified_via, s.expires_at, s.revoked_at, u.*
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ?`
-    )
-    .get(tokenHash) as unknown as
-    | (DbUserRow & {
-        session_id: string;
-        is_admin_session: number;
-        session_admin_tier: "Super Admin" | "Admin" | null;
-        verified_via: string;
-        expires_at: string;
-        revoked_at: string | null;
-      })
-    | undefined;
+type ResolvedSessionRow = DbUserRow & {
+  session_id: string;
+  is_admin_session: number;
+  session_admin_tier: "Super Admin" | "Admin" | null;
+  verified_via: string;
+  expires_at: string;
+  revoked_at: string | null;
+};
 
-  if (!row) return null;
-  if (row.revoked_at) return null;
+function toAuthenticatedContext(row: ResolvedSessionRow | undefined): AuthenticatedContext | null {
+  if (!row || row.revoked_at) return null;
   if (Date.parse(row.expires_at) <= Date.now()) return null;
   if (row.status === "suspended" || row.status === "inactive") return null;
 
@@ -666,6 +653,28 @@ export function resolveSessionByRawToken(rawToken: string | undefined): Authenti
     verifiedVia: row.verified_via,
     expiresAt: row.expires_at,
   };
+}
+
+const SESSION_LOOKUP_SELECT = `SELECT s.id AS session_id, s.is_admin_session, s.admin_tier AS session_admin_tier,
+       s.verified_via, s.expires_at, s.revoked_at, u.*
+FROM sessions s
+JOIN users u ON u.id = s.user_id`;
+
+export function resolveSessionById(sessionId: string | undefined): AuthenticatedContext | null {
+  if (!sessionId) return null;
+  const row = db
+    .prepare(`${SESSION_LOOKUP_SELECT} WHERE s.id = ?`)
+    .get(sessionId) as unknown as ResolvedSessionRow | undefined;
+  return toAuthenticatedContext(row);
+}
+
+export function resolveSessionByRawToken(rawToken: string | undefined): AuthenticatedContext | null {
+  if (!rawToken) return null;
+  const tokenHash = sha256Hex(rawToken.trim());
+  const row = db
+    .prepare(`${SESSION_LOOKUP_SELECT} WHERE s.token_hash = ?`)
+    .get(tokenHash) as unknown as ResolvedSessionRow | undefined;
+  return toAuthenticatedContext(row);
 }
 
 export function recordAuditLog(params: {
