@@ -594,8 +594,9 @@ async function startServer() {
         return res.status(400).json({ error: "Input content is required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
+      const remoteMemories = await recallWorkspaceMemories(req, content);
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title}. ${m.body}${m.fix ? ` Fix: ${m.fix}` : ""}`)
         .join("\n");
 
