@@ -66,7 +66,7 @@ export interface DbUserRow {
   role: "user" | "admin";
   admin_tier: "Super Admin" | "Admin" | null;
   status: "active" | "inactive" | "suspended";
-  primary_provider: "email" | "google" | "github" | "apple";
+  primary_provider: "email" | "google" | "github" | "apple" | "supabase";
   created_at: string;
   last_login_at: string | null;
   updated_at: string;
