@@ -17,6 +17,7 @@ import {
   useWorkspace,
 } from "../context/WorkspaceContext";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { supabase } from "../lib/supabase";
 
 interface ProvidersMetadata {
   google: { configured: boolean; callbackUrl: string; requiredEnv: string[] };
@@ -104,6 +105,48 @@ export function SignInPage() {
   const pollRef = useRef<number | null>(null);
 
   const trimmedEmail = email.trim().toLowerCase();
+  const supabaseExchangeRef = useRef<Promise<void> | null>(null);
+
+  const completeSupabaseSession = async (accessToken: string): Promise<void> => {
+    if (!supabase) {
+      setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+      return;
+    }
+    if (supabaseExchangeRef.current) return supabaseExchangeRef.current;
+
+    const work = (async () => {
+      const response = await fetch("/api/auth/supabase/exchange", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: "{}",
+      });
+      const data = await response.json().catch(() => ({})) as {
+        token?: string;
+        expiresAt?: string;
+        user?: ServerUserPayload;
+        isAdminSession?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !data.token || !data.user || data.isAdminSession) {
+        throw new Error(data.error || "Unable to establish the AUTOPILOT QA application session.");
+      }
+      const mapped = mapServerUserToAdminUser(data.user, false);
+      setSuccessMsg("Signed in securely. Loading your workspace...");
+      signInWithToken(mapped, data.token, "ai-testing", data.expiresAt);
+    })();
+
+    supabaseExchangeRef.current = work;
+    try {
+      await work;
+    } finally {
+      if (supabaseExchangeRef.current === work) supabaseExchangeRef.current = null;
+    }
+  };
+
 
   useEffect(() => {
     fetch("/api/auth/providers")
@@ -146,6 +189,48 @@ export function SignInPage() {
       pollRef.current = null;
     }
   };
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setErrorMsg(null);
+        setMode("reset");
+        setSuccessMsg("Choose a new password for your AUTOPILOT QA account.");
+        window.location.hash = "#/reset-password";
+        return;
+      }
+      if (event === "SIGNED_IN" && session?.access_token) {
+        queueMicrotask(() => {
+          if (active && !window.location.hash.includes("reset-password")) {
+            void completeSupabaseSession(session.access_token);
+          }
+        });
+      }
+    });
+
+    void supabase.auth.getSession().then(async ({ data, error }) => {
+      if (!active || error || !data.session?.access_token) return;
+      if (window.location.hash.includes("reset-password") || window.location.hash.includes("type=recovery")) {
+        setMode("reset");
+        return;
+      }
+      const restored = await refreshAuthSession();
+      if (active && !restored) {
+        try {
+          await completeSupabaseSession(data.session.access_token);
+        } catch (exchangeError) {
+          setErrorMsg(exchangeError instanceof Error ? exchangeError.message : "Unable to restore the workspace session.");
+        }
+      }
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [refreshAuthSession]);
 
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
@@ -280,48 +365,49 @@ export function SignInPage() {
       setErrorMsg("Please enter your email and password.");
       return;
     }
-
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/login-password", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password,
-          totpCode: isAdminEmail ? totpCode : undefined,
-        }),
-      });
-      const data = (await res.json()) as {
-        token?: string;
-        expiresAt?: string;
-        user?: ServerUserPayload;
-        isAdminSession?: boolean;
-        error?: string;
-        code?: string;
-      };
-      if (!res.ok || !data.user || !data.token) {
-        if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
-          setVerificationPendingEmail(trimmedEmail);
+      // Preserve the existing high-assurance administrator gate.
+      if (isAdminEmail) {
+        const res = await fetch("/api/auth/login-password", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: trimmedEmail, password, totpCode }),
+        });
+        const data = await res.json() as {
+          token?: string; expiresAt?: string; user?: ServerUserPayload;
+          isAdminSession?: boolean; error?: string; code?: string;
+        };
+        if (!res.ok || !data.user || !data.token) {
+          setErrorMsg(data.error || "Sign-in failed.");
+          return;
         }
-        setErrorMsg(data.error || "Sign-in failed.");
+        const mapped = mapServerUserToAdminUser(data.user, Boolean(data.isAdminSession));
+        setSuccessMsg("Administrator verification successful. Loading your workspace...");
+        signInWithToken(mapped, data.token, "admin-overview", data.expiresAt);
         return;
       }
-      const mapped = mapServerUserToAdminUser(data.user, Boolean(data.isAdminSession));
-      setSuccessMsg("Signed in successfully. Loading your workspace...");
-      window.setTimeout(
-        () =>
-          signInWithToken(
-            mapped,
-            data.token || null,
-            data.isAdminSession ? "admin-overview" : "ai-testing",
-            data.expiresAt
-          ),
-        220
-      );
-    } catch {
-      setErrorMsg("Authentication server is unreachable.");
+
+      if (!supabase) {
+        setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+        return;
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+      if (error) {
+        setErrorMsg(error.message || "Invalid email or password.");
+        return;
+      }
+      if (!data.session?.access_token) {
+        setErrorMsg("Sign-in did not return an active session. Verify your email and try again.");
+        return;
+      }
+      await completeSupabaseSession(data.session.access_token);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Authentication service is unreachable.");
     } finally {
       setSubmitting(false);
     }
@@ -335,48 +421,48 @@ export function SignInPage() {
       setErrorMsg("Enter a valid email address.");
       return;
     }
+    if (isAdminEmail) {
+      setErrorMsg("Administrator accounts are provisioned separately. Use the administrator sign-in flow.");
+      return;
+    }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
       setErrorMsg("Password must be at least 8 characters and include a letter and a number.");
       return;
     }
+    if (!supabase) {
+      setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password,
-          fullName: fullName.trim(),
-          teamName: teamName.trim(),
-          developerRole: developerRole.trim(),
-        }),
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          // These are display/profile fields only. Server authorization assigns
+          // developer role independently.
+          data: {
+            full_name: fullName.trim().slice(0, 80),
+            team_name: teamName.trim().slice(0, 80),
+            developer_role: developerRole.trim().slice(0, 80),
+          },
+        },
       });
-      const data = (await res.json()) as {
-        user?: ServerUserPayload;
-        verificationRequired?: boolean;
-        emailVerificationSent?: boolean;
-        emailDeliveryError?: string | null;
-        error?: string;
-      };
-      if (!res.ok || !data.user || !data.verificationRequired) {
-        setErrorMsg(data.error || "Registration failed.");
+      if (error) {
+        setErrorMsg(error.message || "Registration failed.");
         return;
       }
       setVerificationPendingEmail(trimmedEmail);
-      setMode("signin");
       setPassword("");
-      if (data.emailVerificationSent) {
-        setSuccessMsg("Account created. Verify your email from the link we sent before signing in.");
-      } else {
-        setErrorMsg(
-          "Account created, but the verification email could not be sent. " +
-          (data.emailDeliveryError || "Check the email provider configuration, then resend the verification email.")
-        );
+      if (data.session?.access_token) {
+        await completeSupabaseSession(data.session.access_token);
+        return;
       }
-    } catch {
-      setErrorMsg("Authentication server is unreachable.");
+      setMode("signin");
+      setSuccessMsg("Account created. Check your inbox and verify your email before signing in.");
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Registration service is unreachable.");
     } finally {
       setSubmitting(false);
     }
@@ -388,28 +474,26 @@ export function SignInPage() {
       setErrorMsg("Enter the email address used to create your account.");
       return;
     }
+    if (!supabase) {
+      setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await fetch("/api/auth/verify-email/resend", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail }),
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: targetEmail,
+        options: { emailRedirectTo: `${window.location.origin}/` },
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(data.error || "Could not resend the verification email.");
+      if (error) {
+        setErrorMsg(error.message || "Could not resend the verification email.");
         return;
       }
-      setSuccessMsg(
-        data.alreadyVerified
-          ? "This email is already verified. You can sign in."
-          : "If this address has an unverified account, a verification email has been sent."
-      );
+      setSuccessMsg("If this address has a pending registration, a verification email has been sent.");
     } catch {
-      setErrorMsg("Authentication server is unreachable.");
+      setErrorMsg("Authentication service is unreachable.");
     } finally {
       setSubmitting(false);
     }
@@ -423,21 +507,22 @@ export function SignInPage() {
       setErrorMsg("Enter your registered email address.");
       return;
     }
+    if (!supabase) {
+      setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmedEmail }),
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo: `${window.location.origin}/`,
       });
-      const data = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        setErrorMsg(data.error || "Unable to send password reset email.");
+      if (error) {
+        setErrorMsg(error.message || "Unable to send password reset email.");
         return;
       }
-      setSuccessMsg(data.message || "Reset instructions sent.");
+      setSuccessMsg("If an account exists for this address, password reset instructions have been sent.");
     } catch {
-      setErrorMsg("Authentication server is unreachable.");
+      setErrorMsg("Authentication service is unreachable.");
     } finally {
       setSubmitting(false);
     }
@@ -447,23 +532,28 @@ export function SignInPage() {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setErrorMsg("Password must be at least 8 characters and include a letter and a number.");
+      return;
+    }
+    if (!supabase) {
+      setErrorMsg("Supabase Auth is not configured. Contact the project administrator.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: resetToken, newPassword: password }),
-      });
-      const data = (await res.json()) as { reset?: boolean; message?: string; error?: string };
-      if (!res.ok || !data.reset) {
-        setErrorMsg(data.error || "Unable to reset password.");
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        setErrorMsg(error.message || "Unable to update password.");
         return;
       }
-      setSuccessMsg(data.message || "Password updated.");
+      await supabase.auth.signOut();
+      setSuccessMsg("Password updated. Sign in with your new password.");
       setMode("signin");
       setPassword("");
+      setResetToken("");
     } catch {
-      setErrorMsg("Authentication server is unreachable.");
+      setErrorMsg("Authentication service is unreachable.");
     } finally {
       setSubmitting(false);
     }
