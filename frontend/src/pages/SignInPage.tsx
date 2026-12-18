@@ -101,6 +101,9 @@ export function SignInPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
 
+  const refreshAuthSessionRef = useRef(refreshAuthSession);
+  refreshAuthSessionRef.current = refreshAuthSession;
+
   const popupRef = useRef<Window | null>(null);
   const pollRef = useRef<number | null>(null);
 
@@ -204,7 +207,9 @@ export function SignInPage() {
       if (event === "SIGNED_IN" && session?.access_token) {
         queueMicrotask(() => {
           if (active && !window.location.hash.includes("reset-password")) {
-            void completeSupabaseSession(session.access_token);
+            void completeSupabaseSession(session.access_token).catch((exchangeError) => {
+            setErrorMsg(exchangeError instanceof Error ? exchangeError.message : "Unable to establish the workspace session.");
+          });
           }
         });
       }
@@ -216,7 +221,7 @@ export function SignInPage() {
         setMode("reset");
         return;
       }
-      const restored = await refreshAuthSession();
+      const restored = await refreshAuthSessionRef.current();
       if (active && !restored) {
         try {
           await completeSupabaseSession(data.session.access_token);
@@ -230,7 +235,7 @@ export function SignInPage() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [refreshAuthSession]);
+  }, []);
 
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
