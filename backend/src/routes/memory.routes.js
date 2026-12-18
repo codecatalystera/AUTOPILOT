@@ -1,4 +1,5 @@
 import express from "express";
+import { createBoundedFixedWindowRateLimiter, createBoundedLruSet } from "../security/workspace-guards.js";
 import crypto from "node:crypto";
 import {
   getHindsightBankId,
@@ -48,7 +49,14 @@ function getBankId() {
   return getHindsightBankId();
 }
 
-const scopedBanksReady = new Set();
+// Bound the per-process readiness cache: project IDs are user-controlled inputs.
+const scopedBanksReady = createBoundedLruSet(5_000);
+// A single developer may make at most 60 workspace-memory operations per minute.
+const workspaceOperationLimiter = createBoundedFixedWindowRateLimiter({
+  limit: 60,
+  windowMs: 60_000,
+  maxKeys: 10_000
+});
 
 function requireInternalToken(req, res, next) {
   const expected = process.env.AUTOPILOT_INTERNAL_API_KEY || "";
@@ -93,6 +101,17 @@ async function ensureScopedBank(bankId) {
   scopedBanksReady.add(bankId);
 }
 
+function enforceWorkspaceRequestLimit(scope, res) {
+  if (workspaceOperationLimiter.allow(scope.userId)) return true;
+  res.set("Retry-After", "60");
+  res.status(429).json({
+    success: false,
+    message: "Too many workspace memory requests. Please retry shortly.",
+    code: "RATE_LIMITED"
+  });
+  return false;
+}
+
 function validateWorkspaceScope(req, res) {
   const userId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
   const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
@@ -108,6 +127,7 @@ function validateWorkspaceScope(req, res) {
 router.post("/workspace/retain", requireInternalToken, async (req, res) => {
   const scope = validateWorkspaceScope(req, res);
   if (!scope) return;
+  if (!enforceWorkspaceRequestLimit(scope, res)) return;
   const { title, body, fix, category, source, test, bug, verified } = req.body || {};
   if (typeof body !== "string" || !body.trim() || body.length > 20000) {
     return res.status(400).json({ success: false, message: "A non-empty memory body (max 20000 characters) is required" });
@@ -145,6 +165,7 @@ router.post("/workspace/retain", requireInternalToken, async (req, res) => {
 router.post("/workspace/recall", requireInternalToken, async (req, res) => {
   const scope = validateWorkspaceScope(req, res);
   if (!scope) return;
+  if (!enforceWorkspaceRequestLimit(scope, res)) return;
   const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
   if (!query) return res.status(400).json({ success: false, message: "query is required" });
   try {
@@ -163,6 +184,7 @@ router.post("/workspace/recall", requireInternalToken, async (req, res) => {
 router.post("/workspace/reflect", requireInternalToken, async (req, res) => {
   const scope = validateWorkspaceScope(req, res);
   if (!scope) return;
+  if (!enforceWorkspaceRequestLimit(scope, res)) return;
   const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
   if (!query) return res.status(400).json({ success: false, message: "query is required" });
   try {
