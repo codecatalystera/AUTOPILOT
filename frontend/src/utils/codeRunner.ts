@@ -22,12 +22,6 @@ export const MISSING_BACKEND_CAPABILITIES = {
     requestShape: "{ projectId, title, body, category, fix, verified, source, testId, bugId, idempotencyKey }",
     responseShape: "{ memId, source, date, verified, duplicate }",
   },
-  hindsightRecall: {
-    endpoint: "POST /api/hindsight/recall",
-    purpose: "Retrieve semantically relevant prior debugging tasks scoped strictly to the authenticated user & project.",
-    requestShape: "{ projectId, query, limit }",
-    responseShape: "{ matches: [{ memId, title, body, fix, source, date, verified, relevance }] }",
-  },
   authIsolation: {
     endpoint: "Auth / Tenant Middleware on /api/*",
     purpose: "Verify user identity on every request and enforce project-level access control so users/projects cannot access each other's history.",
