@@ -16,6 +16,7 @@ import {
   ServerUserPayload,
   useWorkspace,
 } from "../context/WorkspaceContext";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 interface ProvidersMetadata {
   google: { configured: boolean; callbackUrl: string; requiredEnv: string[] };
@@ -553,7 +554,10 @@ export function SignInPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-gutter-md py-gutter-xl bg-surface">
+    <main className="relative min-h-screen flex flex-col items-center justify-center px-gutter-md py-gutter-xl bg-surface">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md flex flex-col gap-gutter-lg">
         {/* Brand Header */}
         <header className="flex flex-col items-center text-center gap-gutter-sm">
