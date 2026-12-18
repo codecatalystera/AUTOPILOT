@@ -364,8 +364,9 @@ async function startServer() {
         return res.status(400).json({ error: "Prompt is required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
+      const remoteMemories = await recallWorkspaceMemories(req, prompt.trim());
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
         .map((m) => `- ${m.memId} (${m.source || "Workspace"}): ${m.title}. ${m.body} Fix: ${m.fix || "N/A"}`)
         .join("\n");
 
@@ -425,7 +426,12 @@ async function startServer() {
       });
 
       const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-      return res.json(parsed);
+      const modelRecalledIds = Array.isArray(parsed.recalledIds) ? parsed.recalledIds : [];
+      const remoteRecalledIds = remoteMemories.map((memory) => memory.memId);
+      return res.json({
+        ...parsed,
+        recalledIds: [...new Set([...remoteRecalledIds, ...modelRecalledIds])],
+      });
     } catch (err) {
       return handleGroqError(res, err, {
         userId: auth?.user.id,
