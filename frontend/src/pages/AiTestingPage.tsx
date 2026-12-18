@@ -598,7 +598,7 @@ export function AiTestingPage() {
           icon: Unplug,
           width: "100%",
           barClass: "bg-warning",
-          step: "Backend runner or AI service unavailable — no fake execution run",
+          step: "AI review service unavailable — no test run was created",
         };
     }
   })();
@@ -1081,9 +1081,9 @@ export function AiTestingPage() {
                       setApiErrorDetail(null);
                       setExecState(st.id);
                       setDurationLabel(
-                        st.id === "Passed"
+                        st.id === "Analyzed"
                           ? "1.84s"
-                          : st.id === "Failed"
+                          : st.id === "PotentialIssues"
                           ? "2.45s"
                           : st.id === "Running"
                           ? "0.4s"
@@ -1113,7 +1113,7 @@ export function AiTestingPage() {
                   Test Findings &amp; Suggested Fix
                 </h3>
                 <p className="font-body text-body-sm text-text-secondary">
-                  File/line failure context, unverified suggestion vs verified fix status, and Hindsight metadata
+                  AI static-review findings, unverified suggestions, and Hindsight metadata
                 </p>
               </div>
             </header>
@@ -1129,9 +1129,7 @@ export function AiTestingPage() {
                 {execState === "Disconnected" && (
                   <div className="p-gutter-sm rounded bg-surface border border-outline font-mono text-mono-sm text-text-secondary flex flex-col gap-1">
                     <span className="text-secondary">Missing Backend Contracts:</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.hindsightSave.endpoint}</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.authIsolation.endpoint}</span>
+                    <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} (automated execution only)</span>
                   </div>
                 )}
               </div>
@@ -1151,7 +1149,7 @@ export function AiTestingPage() {
                       className={`px-gutter-sm py-0.5 rounded-full bg-surface border shrink-0 ${
                         execState === "Analyzed"
                           ? "border-success text-success"
-                          : "border-error text-error"
+                          : "border-warning text-warning"
                       }`}
                     >
                       <span className="font-label text-label-md">
@@ -1198,7 +1196,7 @@ export function AiTestingPage() {
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <span className="font-label text-label-md text-on-surface">
                       {execState === "Analyzed"
-                        ? "Verified Fix"
+                        ? "Suggested Fix (Unverified)"
                         : "Suggested Fix (Unverified)"}
                     </span>
                     <div className="flex items-center gap-gutter-xs">
