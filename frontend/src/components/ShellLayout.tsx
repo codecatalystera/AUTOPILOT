@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
+import { ThemeToggle } from "./ThemeToggle";
 import { PageId } from "../types";
 
 interface ShellLayoutProps {
@@ -373,6 +374,7 @@ export function ShellLayout({
 
           <div ref={menuContainerRef} className="flex items-center gap-gutter-sm">
             {headerAction}
+            <ThemeToggle />
 
             {/* Isolated Project Scope Selector */}
             <label className="hidden sm:flex items-center gap-gutter-xs">
