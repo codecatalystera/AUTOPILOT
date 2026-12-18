@@ -154,16 +154,17 @@ export function OverviewPage() {
   }, []);
 
   // Dynamic QA Metrics derived from scoped workspace runs & bugs
-  const isDefaultSeedScope =
-    currentUser.email.toLowerCase() === "dhanraj@codecatalyst.dev" &&
+  const isDemoWorkspace =
+    ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) &&
     activeProject.id === "proj-core";
   const passedInList = testRuns.filter((r) => r.status === "Passed").length;
   const failedInList = testRuns.filter((r) => r.status === "Failed").length;
   const activeRunsCount = testRuns.filter((r) => r.status === "Running").length;
 
-  const totalTests = (isDefaultSeedScope ? 144 : 0) + testRuns.length;
-  const testsPassed = (isDefaultSeedScope ? 127 : 0) + passedInList;
-  const testsFailed = (isDefaultSeedScope ? 18 : 0) + failedInList;
+  // Report only records in this workspace. Demo records are explicitly labeled below.
+  const totalTests = testRuns.length;
+  const testsPassed = passedInList;
+  const testsFailed = failedInList;
   const completedTotal = Math.max(1, testsPassed + testsFailed);
   const successRate =
     testsPassed + testsFailed === 0
@@ -173,9 +174,8 @@ export function OverviewPage() {
     testsPassed + testsFailed === 0
       ? "0.0"
       : ((testsFailed / completedTotal) * 100).toFixed(1);
-  const totalBugs = (isDefaultSeedScope ? 30 : 0) + bugs.length;
-  const criticalBugs =
-    bugs.filter((b) => b.severity === "Critical").length + (isDefaultSeedScope ? 5 : 0);
+  const totalBugs = bugs.length;
+  const criticalBugs = bugs.filter((b) => b.severity === "Critical").length;
   const activeBugsList = bugs.filter(
     (b) => b.status === "Open" || b.status === "In Progress" || b.status === "Reopened"
   );
@@ -488,7 +488,18 @@ export function OverviewPage() {
   return (
     <ShellLayout breadcrumbLabel="Overview">
       {/* Page Title & Quick Actions Header */}
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+      
+
+      {isDemoWorkspace && (
+        <div
+          role="note"
+          className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary"
+        >
+          Demo workspace data: example test runs, bugs, and memories are shown for demonstration.
+          These records are not evidence that tests were executed against your application.
+        </div>
+      )}
+<section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <h2 className="font-headline text-headline-lg text-on-surface text-balance">
