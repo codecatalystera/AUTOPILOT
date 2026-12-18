@@ -10,7 +10,7 @@ export function getSessionTokenFromUpgrade(
 ): string | undefined {
   const authorization = headers.authorization;
   if (typeof authorization === "string") {
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     const token = match?.[1]?.trim();
     if (token && /^[a-f0-9]{64}$/i.test(token)) return token;
   }
