@@ -32,3 +32,7 @@ The Express server exposes `/api/ai/agent`, `/api/ai/diagnose`, `/api/ai/generat
 ## Environment variables
 
 See `.env.example` for Groq, Hindsight, OAuth, email, and administrator settings.
+
+## Persistent storage on Render
+
+For durable SQLite accounts and authentication state, attach a persistent disk to the frontend service (for example mounted at `/var/data`) and set `AUTOPILOT_DATA_DIR=/var/data`. Render Free web services do not support persistent disks; without one, local SQLite and auth-state files may be lost on redeploy or restart.
