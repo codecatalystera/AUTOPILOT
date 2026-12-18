@@ -47,6 +47,25 @@ test("AI analysis requires the internal API key", async () => {
   assert.equal(response.status, 401);
 });
 
+test("valid internal key reaches backend AI request validation", async () => {
+  const previous = process.env.AUTOPILOT_INTERNAL_API_KEY;
+  process.env.AUTOPILOT_INTERNAL_API_KEY = "test-internal-key";
+  try {
+    const response = await fetch(`${baseUrl}/api/ai/analyze`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-autopilot-internal-key": "test-internal-key"
+      },
+      body: JSON.stringify({ scenario: "short" })
+    });
+    assert.equal(response.status, 400);
+  } finally {
+    if (previous === undefined) delete process.env.AUTOPILOT_INTERNAL_API_KEY;
+    else process.env.AUTOPILOT_INTERNAL_API_KEY = previous;
+  }
+});
+
 test("all shared-bank Hindsight routes require the internal API key", async () => {
   for (const [path, body] of [
     ["/api/memory/bank", {}],
