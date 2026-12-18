@@ -316,24 +316,32 @@ export function OverviewPage() {
     }
   };
 
-  const handleConfirmSaveTaskMemory = () => {
+  const handleConfirmSaveTaskMemory = async () => {
     if (!lastDiagnosis) return;
-    const result = confirmSaveMemory({
-      origin: "Overview Code Runner",
-      title: `${testName.trim() || "Code Task"} · ${lastDiagnosis.fileLine}`,
-      body: lastDiagnosis.likelyCause,
-      category: lastDiagnosis.verifiedByRunner ? "Successful fixes" : "Developer observations",
-      fix: lastDiagnosis.suggestedFix,
-      source: `Overview AI Review · ${lastAnalysisId || "Submission"}`,
-      test: lastAnalysisId || "AI-ANALYSIS",
-      bug: lastLoggedBugId || "Unlinked",
-      verifiedByPassingRun: lastDiagnosis.verifiedByRunner,
-    });
-    setMemoryConfirmNotice({
-      memId: result.memory.memId,
-      duplicate: result.duplicate,
-      backendError: result.backendError,
-    });
+    try {
+      const result = await confirmSaveMemory({
+        origin: "Overview Code Runner",
+        title: `${testName.trim() || "Code Task"} · ${lastDiagnosis.fileLine}`,
+        body: lastDiagnosis.likelyCause,
+        category: lastDiagnosis.verifiedByRunner ? "Successful fixes" : "Developer observations",
+        fix: lastDiagnosis.suggestedFix,
+        source: `Overview AI Review · ${lastAnalysisId || "Submission"}`,
+        test: lastAnalysisId || "AI-ANALYSIS",
+        bug: lastLoggedBugId || "Unlinked",
+        verifiedByPassingRun: lastDiagnosis.verifiedByRunner,
+      });
+      setMemoryConfirmNotice({
+        memId: result.memory.memId,
+        duplicate: result.duplicate,
+        backendError: result.backendError,
+      });
+    } catch (error) {
+      setMemoryConfirmNotice({
+        memId: "NOT-SAVED",
+        duplicate: false,
+        backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.",
+      });
+    }
   };
 
   const handleLogManualBug = () => {
