@@ -208,8 +208,12 @@ export function SignInPage() {
         queueMicrotask(() => {
           if (active && !window.location.hash.includes("reset-password")) {
             void completeSupabaseSession(session.access_token).catch((exchangeError) => {
-            setErrorMsg(exchangeError instanceof Error ? exchangeError.message : "Unable to establish the workspace session.");
-          });
+              setErrorMsg(
+                exchangeError instanceof Error
+                  ? exchangeError.message
+                  : "Unable to establish the workspace session."
+              );
+            });
           }
         });
       }
