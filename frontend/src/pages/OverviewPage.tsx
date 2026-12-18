@@ -1129,7 +1129,7 @@ export function OverviewPage() {
                 <span className="font-mono text-mono-sm text-on-surface">
                   {memoryConfirmNotice.duplicate
                     ? `Duplicate skipped — existing entry ${memoryConfirmNotice.memId} retained in ${activeProject.name}.`
-                    : `Confirmed locally as ${memoryConfirmNotice.memId} (Unverified until backend test runner passes).`}
+                    : `Saved to Hindsight as ${memoryConfirmNotice.memId} (unverified until backend test runner passes).`}
                 </span>
                 <span className="font-body text-body-sm text-warning">
                   {memoryConfirmNotice.backendError}
