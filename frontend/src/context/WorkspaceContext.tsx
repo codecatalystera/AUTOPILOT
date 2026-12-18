@@ -265,7 +265,7 @@ interface WorkspaceContextValue {
   recentMemoryCount: number;
   retrievalCount: number;
   confirmedTasks: ConfirmedTaskRecord[];
-  confirmSaveMemory: (input: ConfirmMemoryInput) => ConfirmMemoryResult;
+  confirmSaveMemory: (input: ConfirmMemoryInput) => Promise<ConfirmMemoryResult>;
   suggestSolutionForTask: (query: string) => HindsightTaskSuggestion | null;
   incrementRetrieval: (query: string, hits: number, recalledMemIds?: string[]) => void;
   recentOps: MemoryOpLog[];
@@ -926,28 +926,47 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const confirmSaveMemory = (input: ConfirmMemoryInput): ConfirmMemoryResult => {
-    const t0 = performance.now();
+  const confirmSaveMemory = async (input: ConfirmMemoryInput): Promise<ConfirmMemoryResult> => {
     const cleanTitle = input.title.trim() || `${input.origin} Entry`;
     const cleanBody = input.body.trim();
     const cleanFix = input.fix?.trim();
+    if (!cleanBody) throw new Error("Memory content cannot be empty.");
+
     const isVerified = Boolean(input.verifiedByPassingRun);
     const safeCategory: MemoryCategory =
       input.category === "Successful fixes" && !isVerified
         ? "Developer observations"
         : input.category;
 
-    const normTitle = normalizeTaskKey(cleanTitle);
-    const normFix = cleanFix ? normalizeTaskKey(cleanFix) : "";
+    // Persist the complete memory remotely first. The browser copy is only a
+    // convenience mirror and must never be presented as a successful Hindsight save.
+    const response = await authFetch("/api/hindsight/retain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: activeProject.id,
+        title: cleanTitle.slice(0, 160),
+        body: cleanBody.slice(0, 20000),
+        fix: cleanFix?.slice(0, 20000),
+        category: safeCategory,
+        source: input.source || `${input.origin} · ${activeProject.name}`,
+        test: input.test || "",
+        bug: input.bug || "",
+        verified: isVerified,
+      }),
+    });
+    const payload = await response.json().catch(() => ({})) as { success?: boolean; message?: string; error?: string };
+    if (!response.ok || payload.success !== true) {
+      throw new Error(payload.message || payload.error || `Hindsight retain failed (HTTP ${response.status}).`);
+    }
 
+    const cleanNormTitle = normalizeTaskKey(cleanTitle);
+    const normFix = cleanFix ? normalizeTaskKey(cleanFix) : "";
     const existing = memories.find(
       (m) =>
-        normalizeTaskKey(m.title) === normTitle &&
+        normalizeTaskKey(m.title) === cleanNormTitle &&
         (!normFix || normalizeTaskKey(m.fix || "") === normFix)
     );
-
-    const backendError =
-      "Telemetry logged to backend (/api/hindsight/record); full content saved to your isolated project workspace.";
 
     if (existing) {
       const updatedNode: MemoryNode = {
@@ -962,13 +981,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         safeWriteStorage(`${MEMORIES_PREFIX}::${scopeKey}`, next);
         return next;
       });
-      recordRealHindsightOp("retain", existing.memId, Math.max(4, Math.round(performance.now() - t0)));
+      recordRealHindsightOp("retain", existing.memId);
       addMemoryOp(
         `DEDUP · ${existing.memId}`,
-        `Skipped duplicate submission (${activeProject.id})`,
+        `Duplicate retained/merged in Hindsight (${activeProject.id})`,
         "text-warning"
       );
-      return { memory: updatedNode, duplicate: true, backendError };
+      return {
+        memory: updatedNode,
+        duplicate: true,
+        backendError: "Hindsight retained successfully; the local workspace mirror was updated.",
+      };
     }
 
     const maxMemNum = memories.reduce((acc, m) => {
@@ -984,14 +1007,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       fix: cleanFix,
       reason:
         input.reason ||
-        `Developer-confirmed in ${activeProject.name} (${isVerified ? "Verified after passing run" : "Unverified suggestion"}).`,
+        `Developer-confirmed in ${activeProject.name} (${isVerified ? "Verified after passing run" : "Unverified observation"}).`,
       date: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
       shortDate: "Today",
-      confidence: isVerified ? "98% (Verified)" : "85% (Unverified)",
-      relevance: input.relevance || (isVerified ? "98%" : "85%"),
+      confidence: isVerified ? "98% (Verified)" : "Unverified",
+      relevance: input.relevance || (isVerified ? "98%" : "Hindsight"),
       source: input.source || `${input.origin} · ${activeProject.name}`,
-      test: input.test || "PENDING-RUN",
-      bug: input.bug || "Developer Confirmed",
+      test: input.test || "Not specified",
+      bug: input.bug || "Not specified",
       recalls: 1,
       verified: isVerified,
       projectId: activeProject.id,
@@ -1027,15 +1050,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
 
-    recordRealHindsightOp("retain", node.memId, Math.max(8, Math.round(performance.now() - t0)));
+    recordRealHindsightOp("retain", node.memId);
     addMemoryOp(
       `CONFIRM · ${node.memId}`,
       `${isVerified ? "Verified Fix" : "Confirmed Note"} · ${node.title}`,
       isVerified ? "text-success" : "text-secondary"
     );
-    addActivity("Memory Confirmed", "secondary", `${node.memId} confirmed in ${activeProject.name}.`);
+    addActivity("Memory Confirmed", "secondary", `${node.memId} retained in Hindsight for ${activeProject.name}.`);
 
-    return { memory: node, duplicate: false, backendError };
+    return {
+      memory: node,
+      duplicate: false,
+      backendError: "Hindsight retained successfully; the local workspace mirror was updated.",
+    };
   };
 
   const suggestSolutionForTask = (query: string): HindsightTaskSuggestion | null => {
