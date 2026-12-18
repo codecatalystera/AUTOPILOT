@@ -127,12 +127,13 @@ export function AnalyticsPage() {
   }, [testRuns, isDemoWorkspace]);
 
   const overallCoveragePct = useMemo(() => {
+    if (!isDemoWorkspace) return "N/A";
     const weighted =
       coverageBreakdown[0].coveragePct * 0.45 +
       coverageBreakdown[1].coveragePct * 0.35 +
       coverageBreakdown[2].coveragePct * 0.2;
     return weighted.toFixed(1);
-  }, [coverageBreakdown]);
+  }, [coverageBreakdown, isDemoWorkspace]);
 
   const severityBreakdown = useMemo(() => {
     const base = isDemoWorkspace ? { Critical: 5, High: 9, Medium: 11, Low: 5 } : { Critical: 0, High: 0, Medium: 0, Low: 0 };
@@ -184,6 +185,12 @@ export function AnalyticsPage() {
         </button>
       </section>
 
+      {isDemoWorkspace && !emptyPreview && (
+        <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">
+          Demo telemetry: example execution and coverage figures are shown for demonstration only, not as measured results from your application.
+        </div>
+      )}
+
       {emptyPreview ? (
         <section className="bg-surface-card border border-outline rounded-md p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
           <div className="w-12 h-12 rounded-full bg-surface-elevated border border-outline flex items-center justify-center">
@@ -213,11 +220,11 @@ export function AnalyticsPage() {
                     Test Coverage Breakdown (Unit · Integration · E2E)
                   </h3>
                   <span className="font-mono text-mono-sm text-success tabular-nums">
-                    {overallCoveragePct}% weighted coverage
+                    {overallCoveragePct === "N/A" ? "Not measured" : overallCoveragePct + "% weighted coverage"}
                   </span>
                 </div>
                 <p className="font-body text-body-sm text-text-secondary">
-                  Live coverage percentages, target benchmarks, and pass/fail counts updated dynamically as test suites run.
+                  {isDemoWorkspace ? "Illustrative demo telemetry; these are not measured test executions or code coverage." : "Pass/fail counts come from recorded runs. Code coverage is unavailable until an instrumented test runner reports it."}
                 </p>
               </div>
 
