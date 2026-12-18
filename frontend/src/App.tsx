@@ -18,6 +18,7 @@ import { SignInPage } from "./pages/SignInPage";
 import { TestGeneratorPage } from "./pages/TestGeneratorPage";
 import { TestHistoryPage } from "./pages/TestHistoryPage";
 import { UnauthorizedPage } from "./pages/UnauthorizedPage";
+import { ThemeProvider } from "./context/ThemeContext";
 
 function ActiveView() {
   const { currentPage, isAdminVerified, isAuthenticated, authLoading } = useWorkspace();
@@ -83,8 +84,10 @@ function ActiveView() {
 
 export default function App() {
   return (
-    <WorkspaceProvider>
-      <ActiveView />
-    </WorkspaceProvider>
+    <ThemeProvider>
+      <WorkspaceProvider>
+        <ActiveView />
+      </WorkspaceProvider>
+    </ThemeProvider>
   );
 }
