@@ -214,25 +214,69 @@ export function AiTestingPage() {
     setAgentInput("");
     setAgentBusy(true);
 
+    const wantsTestGeneration =
+      /\b(generate|create|write|prepare)\b[\s\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
+      /\b(test cases?|test suite)\b[\s\S]*\b(generate|create|write)\b/i.test(clean) ||
+      (/\b(test|testing)\b/i.test(clean) &&
+        /\b(page|form|login|sign[\s-]?in|authentication|endpoint|api|feature|workflow|flow)\b/i.test(clean) &&
+        /\b(with|cover|include|valid|invalid|empty|expected|cases?)\b/i.test(clean));
+    const endpoint = wantsTestGeneration ? "/api/ai/generate-tests" : "/api/ai/agent";
+
     try {
-      const resp = await fetch("/api/ai/agent", {
+      const requestBody = wantsTestGeneration
+        ? {
+            sourceType: "Natural Language",
+            projectId: activeProject.id,
+            content: [clean, includeEditorCode && code.trim() ? `Editor code:\n${code}` : ""]
+              .filter(Boolean)
+              .join("\n\n"),
+            memories: memories.slice(0, 5),
+          }
+        : {
+            prompt: clean,
+            projectId: activeProject.id,
+            code: includeEditorCode ? code : undefined,
+            memories: memories.slice(0, 5),
+          };
+      const resp = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: clean,
-          projectId: activeProject.id,
-          code: includeEditorCode ? code : undefined,
-          memories: memories.slice(0, 5),
-        }),
+        body: JSON.stringify(requestBody),
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        throw new Error(data?.error || `AI Agent returned HTTP ${resp.status}`);
+        throw new Error(data?.error || `${endpoint} returned HTTP ${resp.status}`);
+      }
+
+      if (wantsTestGeneration) {
+        const cases = Array.isArray(data.cases) ? data.cases : [];
+        if (cases.length === 0) {
+          throw new Error("The test-generation endpoint returned no test cases. Please retry or check the Groq server response.");
+        }
+        const formattedCases = cases
+          .map((testCase: { title?: string; expected?: string; category?: string }, index: number) =>
+            `${index + 1}. [${testCase.category || "Test"}] ${testCase.title || "Untitled test"}\n   Expected: ${testCase.expected || "Not provided"}`
+          )
+          .join("\n\n");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: "agent",
+            meta: `Groq Test Generation · ${cases.length} cases`,
+            text: `${data.suiteName || "Generated Test Suite"}\n\n${formattedCases}\n\nAI-generated suggestions only; no tests were executed.`,
+            category: "Testing patterns",
+          },
+        ]);
+        return;
       }
 
       const recalledIds = Array.isArray(data.recalledIds) ? data.recalledIds : [];
       if (recalledIds.length > 0) {
         incrementRetrieval(clean.slice(0, 48), recalledIds.length, recalledIds);
+      }
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("The AI agent returned an empty reply. No analysis was displayed.");
       }
 
       setMessages((prev) => [
@@ -244,13 +288,13 @@ export function AiTestingPage() {
             recalledIds.length > 0
               ? `Groq + Hindsight Recall · ${recalledIds.join(", ")}`
               : "Groq AI Analysis",
-          text: data.reply || "Analysis complete.",
+          text: data.reply,
           suggestedFix: data.suggestedFix,
           category: (data.category as MemoryCategory) || "Developer observations",
         },
       ]);
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : "Failed to reach /api/ai/agent.";
+      const errMsg = err instanceof Error ? err.message : `Failed to reach ${endpoint}.`;
       const suggestion = suggestSolutionForTask(`${clean} ${includeEditorCode ? code : ""}`);
       const top = suggestion?.matchedMemories[0]?.memory;
 
