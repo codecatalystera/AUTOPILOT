@@ -5,8 +5,9 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import { TestRun } from "../types";
 
 export function TestHistoryPage() {
-  const { testRuns, globalSearch, navigate } = useWorkspace();
+  const { testRuns, globalSearch, navigate, currentUser, activeProject } = useWorkspace();
   const [emptyPreview, setEmptyPreview] = useState(false);
+  const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [localSearch, setLocalSearch] = useState("");
@@ -43,6 +44,7 @@ export function TestHistoryPage() {
 
   return (
     <ShellLayout breadcrumbLabel="Test History" searchPlaceholder="Search test runs...">
+      {isDemoWorkspace && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Demo records: these seeded test-history entries are examples, not evidence of test execution against your application.</div>}
       {/* Header */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
