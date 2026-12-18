@@ -631,9 +631,9 @@ export function OverviewPage() {
             </article>
           </section>
 
-          {/* 2. Code Submission & Backend Test Runner */}
+          {/* 2. Code Submission & AI Review */}
           <section
-            aria-label="Developer Code Submission and Test Runner"
+            aria-label="Developer Code Submission and AI Review"
             className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md"
           >
             <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-sm pb-gutter-md border-b border-outline">
@@ -870,7 +870,7 @@ export function OverviewPage() {
                 )}
               </div>
 
-              {/* Right: Execution Progress, Failure File/Line & Suggested Fix */}
+              {/* Right: AI Review Status, Potential Findings & Suggested Fix */}
               <div className="lg:col-span-5 flex flex-col rounded border border-outline bg-surface-secondary overflow-hidden">
                 <div className="px-gutter-md py-gutter-xs bg-surface border-b border-outline flex items-center justify-between gap-gutter-sm">
                   <span className="inline-flex items-center gap-gutter-xs font-mono text-mono-sm text-on-surface">
