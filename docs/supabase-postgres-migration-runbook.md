@@ -71,12 +71,14 @@ The first implementation audit inspected the current branch versions of:
 - `frontend/server/authRoutes.ts` (2,132 lines)
 - `frontend/server/adminRoutes.ts` (1,025 lines)
 
-The three files contain **134 synchronous `db.prepare(...)` call sites** in total:
-- database module: 16
-- authentication/OAuth/feedback/Hindsight routes: 59
-- admin/reporting routes: 59
+The complete `frontend/server/` directory contains four modules: `db.ts`, `authRoutes.ts`, `adminRoutes.ts`, and `oauth.ts`. The separate `frontend/server.ts` is the HTTP entry point. The full inventory found **134 synchronous `db.prepare(...)` call sites**:
+- `frontend/server/db.ts`: 16
+- `frontend/server/authRoutes.ts`: 59
+- `frontend/server/adminRoutes.ts`: 59
+- `frontend/server/oauth.ts`: 0 (OAuth state is held in an in-memory map, not SQLite)
+- `frontend/server.ts`: 0 direct SQL call sites; it imports the synchronous AI telemetry writer and calls it from AI request handlers.
 
-This count is a lower bound for the whole server: other server modules still need to be inventoried before the SQLite dependency can be removed. The database module itself also performs schema creation and admin seeding during module import, so startup must become an explicit awaited initialization step before the HTTP listener starts.
+The 134 SQL call sites are therefore the complete count for the inspected server modules, not just a lower bound. The authentication module also exposes synchronous session resolution, session creation, linked-provider lookup, and admin TOTP access; the Express entry point calls the session resolver directly. The database module performs schema creation and admin seeding during module import, so startup must become an explicit awaited initialization step before the HTTP listener starts.
 
 ### Migration hazards confirmed in source
 
@@ -91,3 +93,15 @@ This count is a lower bound for the whole server: other server modules still nee
 ### Safe implementation gate
 
 Do not introduce a partial adapter that makes synchronous functions return promises, and do not switch the production service to PostgreSQL until the complete call-site inventory, async conversion, transaction review, test suite, and staging verification are complete. The current branch remains schema + runbook only; no application persistence code or Render environment has been changed by this audit.
+
+### Complete module inventory (18 December 2026)
+
+| File | Lines | SQL call sites | Database integration notes |
+|---|---:|---:|---|
+| `frontend/server/db.ts` | 761 | 16 | SQLite connection, schema DDL, admin seeding, session/auth helpers, audit and telemetry writers |
+| `frontend/server/authRoutes.ts` | 2,132 | 59 | Registration, login, OAuth callbacks/linking, verification/reset, admin authentication, feedback and Hindsight event routes |
+| `frontend/server/adminRoutes.ts` | 1,025 | 59 | Admin user management, analytics/reporting, feedback review, health checks, audit logs |
+| `frontend/server/oauth.ts` | 139 | 0 | OAuth state/nonce/PKCE records are process-memory only; multi-instance/restart behavior should be reviewed separately, but it is not a SQLite call site |
+| `frontend/server.ts` | 885 | 0 direct | HTTP entry point; imports session lookup and synchronous AI telemetry writer, and calls them in request handlers |
+
+The inventory was based on the complete directory listing and complete source contents on `feat/supabase-postgres-persistence`. No additional source modules exist under `frontend/server/` in that branch at the time of this audit.
