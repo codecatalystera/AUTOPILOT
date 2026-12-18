@@ -18,6 +18,7 @@ export const postgresPool = new Pool({
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
   keepAlive: true,
+  ssl: { rejectUnauthorized: true },
   application_name: "autopilot-qa",
 });
 
