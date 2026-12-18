@@ -14,7 +14,7 @@ AI-assisted software quality workspace with a Groq-powered QA assistant, test ge
 
 1. Install Node.js 22.5 or newer (the frontend uses the built-in `node:sqlite` module).
 2. Run `npm install`.
-3. Copy `.env.example` to `.env` and configure `GROQ_API_KEY`, `AUTH_SESSION_SECRET`, and the required authentication/admin settings. Never commit `.env`.
+3. Copy `.env.example` to `.env` and configure `GROQ_API_KEY`, `AUTH_SESSION_SECRET`, authentication/admin settings, `AUTOPILOT_BACKEND_URL`, and `AUTOPILOT_INTERNAL_API_KEY`. The internal key must match the backend service. Hindsight provider credentials belong only in `backend/.env`. Never commit `.env`.
 4. Run `npm run dev`. The application listens on port 3000 by default.
 5. Run `npm run lint` and `npm run build` before deployment.
 
