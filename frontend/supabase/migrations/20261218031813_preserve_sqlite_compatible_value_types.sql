@@ -13,3 +13,4 @@ alter table public.users alter column email_verified set default 0;
 alter table public.users alter column skills_json set default '[]';
 alter table public.sessions alter column is_admin_session set default 0;
 alter table public.hindsight_events alter column metadata_json set default '{}';
+create unique index if not exists admin_totp_secrets_email_lower_uidx on public.admin_totp_secrets (lower(email));
