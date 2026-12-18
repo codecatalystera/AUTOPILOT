@@ -182,7 +182,7 @@ router.post("/workspace/reflect", requireInternalToken, async (req, res) => {
 });
 
 // Create or update the configured AUTOPILOT QA memory bank.
-router.post("/bank", async (_req, res) => {
+router.post("/bank", requireInternalToken, async (_req, res) => {
   const bankId = getBankId();
 
   try {
@@ -202,7 +202,7 @@ router.post("/bank", async (_req, res) => {
 });
 
 // Store a testing observation, execution result, or bug report.
-router.post("/retain", async (req, res) => {
+router.post("/retain", requireInternalToken, async (req, res) => {
   const { content, context, metadata } = req.body || {};
 
   if (typeof content !== "string" || !content.trim()) {
@@ -241,7 +241,7 @@ router.post("/retain", async (req, res) => {
 });
 
 // Retrieve memories using the SDK's documented token-budget option.
-router.post("/recall", async (req, res) => {
+router.post("/recall", requireInternalToken, async (req, res) => {
   const { query, maxTokens } = req.body || {};
 
   if (typeof query !== "string" || !query.trim()) {
@@ -280,7 +280,7 @@ router.post("/recall", async (req, res) => {
 });
 
 // Ask Hindsight to synthesize an answer from the memory bank.
-router.post("/reflect", async (req, res) => {
+router.post("/reflect", requireInternalToken, async (req, res) => {
   const { query, context } = req.body || {};
 
   if (typeof query !== "string" || !query.trim()) {
