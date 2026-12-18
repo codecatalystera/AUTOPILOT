@@ -8,8 +8,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 
-export const DB_PATH = path.resolve(ROOT_DIR, ".autopilot-qa.db");
-export const AUTH_STATE_PATH = path.resolve(ROOT_DIR, ".autopilot-auth.json");
+const configuredDataDir = process.env["AUTOPILOT_DATA_DIR"]?.trim();
+export const DATA_DIR = configuredDataDir ? path.resolve(configuredDataDir) : ROOT_DIR;
+fs.mkdirSync(DATA_DIR, { recursive: true });
+if (process.env["NODE_ENV"] === "production" && !configuredDataDir) {
+  console.warn(
+    "AUTOPILOT_DATA_DIR is not configured. SQLite and auth state are stored on the service filesystem and may be lost on Render redeploy/restart. Attach a persistent disk and set AUTOPILOT_DATA_DIR."
+  );
+}
+export const DB_PATH = path.join(DATA_DIR, ".autopilot-qa.db");
+export const AUTH_STATE_PATH = path.join(DATA_DIR, ".autopilot-auth.json");
 export const PRIMARY_ADMIN_EMAIL = (
   process.env["ADMIN_EMAIL_PRIMARY"] || "codecatalystera@gmail.com"
 )
