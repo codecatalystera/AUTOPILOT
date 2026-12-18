@@ -423,7 +423,7 @@ async function startServer() {
         errorLog ? `Error Log / Stack Trace:\n${errorLog}` : "Error Log: None provided",
         `Code / Scenario:\n\`\`\`\n${code.slice(0, 6000)}\n\`\`\``,
         memoryContext ? `Hindsight Memories:\n${memoryContext}` : "",
-        `Evaluate whether the submitted code/scenario currently passes or has a defect/race condition/edge-case bug (especially if an error log or unsafe pattern exists, or if a fix like Redis SETNX/mutex/validation is already applied). Return structured test findings and a concrete one-to-three line code fix.`,
+        `Perform a static QA review of the submitted code/scenario. Identify potential defects, race conditions, and edge-case risks. Do not state that tests passed or failed and do not claim execution. Return an assessment of either No obvious issue or Potential issue, with a concise finding and a concrete one-to-three line code fix.`,
       ]
         .filter(Boolean)
         .join("\n\n");
