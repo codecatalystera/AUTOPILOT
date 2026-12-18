@@ -16,7 +16,6 @@ import {
   ShieldAlert,
   Square,
   Unplug,
-  XCircle,
 } from "lucide-react";
 import { HindsightSuggestionCard } from "../components/HindsightSuggestionCard";
 import { ShellLayout } from "../components/ShellLayout";
@@ -495,10 +494,10 @@ export function AiTestingPage() {
       relatedTest: finding.testId,
       stepsToReproduce: [
         `Inspect ${finding.fileLine}`,
-        errorLog ? `Trigger condition: ${errorLog}` : "Submit target code to backend runner",
+        errorLog ? `Trigger condition: ${errorLog}` : "Run an isolated test for the suspected behavior",
         "Observe defect reported by AI Testing Workspace",
       ],
-      expectedResult: "Single atomic execution without duplicate state mutation.",
+      expectedResult: "Verify the suspected behavior with an isolated test runner; the AI review did not execute code.",
       actualResult: errorLog || finding.likelyCause,
       suggestedFix: finding.suggestedFix,
       linkedMemory: finding.matchedMemoryId !== "NONE" ? finding.matchedMemoryId : undefined,
