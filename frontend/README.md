@@ -27,7 +27,7 @@ The Express server exposes `/api/ai/agent`, `/api/ai/diagnose`, `/api/ai/generat
 - AI-generated findings are hypotheses for developer review, not proof of defects in a running application.
 - Submitted source code is analyzed as text; this project does not execute untrusted code in a sandbox.
 - The current memory center contains workspace-local functionality and telemetry. Do not represent telemetry events as confirmed external Hindsight Retain/Recall operations until the Hindsight API adapter is configured and verified end-to-end.
-- Configure HTTPS, a strong unique `AUTH_SESSION_SECRET`, a strong `ADMIN_TEAM_CODE`, TOTP, OAuth callback URLs, and persistent database storage before public deployment.
+- Configure HTTPS, a strong unique `AUTH_SESSION_SECRET`, a strong `ADMIN_TEAM_CODE`, `ADMIN_TEAM_COLOR_ANSWER`, TOTP, OAuth callback URLs, and persistent database storage before public deployment.
 
 ## Environment variables
 
