@@ -1,5 +1,6 @@
 import "dotenv/config";
 import http from "node:http";
+import { isIP } from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -335,9 +336,15 @@ async function startServer() {
       return;
     }
 
-    // Use the transport peer for abuse accounting. Do not trust arbitrary
-    // X-Forwarded-For values supplied by clients to evade the limiter.
-    const ipAddress = request.socket.remoteAddress || "unknown";
+    // Render's edge proxy appends the actual client address to X-Forwarded-For.
+    // Use its right-most valid IP (matching the configured one-proxy trust model).
+    const forwardedFor = request.headers["x-forwarded-for"];
+    const forwardedCandidate = typeof forwardedFor === "string"
+      ? forwardedFor.split(",").map((value) => value.trim()).at(-1)
+      : undefined;
+    const ipAddress = forwardedCandidate && isIP(forwardedCandidate)
+      ? forwardedCandidate
+      : request.socket.remoteAddress || "unknown";
     // Rate-limit before database-backed session lookup to reduce handshake abuse.
     if (!wsAttemptLimiter.allow(ipAddress)) {
       rejectUpgrade(socket, 429, "Too many WebSocket connection attempts");
