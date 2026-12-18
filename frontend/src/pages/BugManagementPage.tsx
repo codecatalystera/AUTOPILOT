@@ -73,7 +73,10 @@ export function BugManagementPage() {
     navigate,
     aiConfigured,
     suggestSolutionForTask,
+    currentUser,
+    activeProject,
   } = useWorkspace();
+  const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
 
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -419,6 +422,7 @@ export function BugManagementPage() {
 
   return (
     <ShellLayout breadcrumbLabel="Bug Reports" searchPlaceholder="Search bugs by ID or title...">
+      {isDemoWorkspace && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Demo records: seeded bug reports are examples for this default workspace, not confirmed defects in your application.</div>}
       {/* Header & Create Bug Buttons */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">

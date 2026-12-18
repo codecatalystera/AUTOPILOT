@@ -43,15 +43,15 @@ type OverviewState = "ready" | "loading" | "disconnected" | "empty" | "error";
 type RunnerState =
   | "Idle"
   | "Loading"
-  | "Passed"
-  | "Failed"
+  | "Analyzed"
+  | "PotentialIssues"
   | "Timeout"
   | "InvalidInput"
   | "BackendOffline";
 type RunFilter = "All" | TestStatus;
 
 interface DiagnosisResult {
-  status: "Passed" | "Failed";
+  status: "Analyzed" | "PotentialIssues";
   fileLine: string;
   likelyCause: string;
   suggestedFix: string;
@@ -89,8 +89,6 @@ export function OverviewPage() {
     activeProject,
     currentUser,
     testRuns,
-    addTestRun,
-    updateTestRun,
     bugs,
     addBug,
     openBugsCount,
@@ -122,7 +120,7 @@ export function OverviewPage() {
   const [runnerStatusDetail, setRunnerStatusDetail] = useState<string | null>(null);
   const [liveElapsedMs, setLiveElapsedMs] = useState<number>(0);
   const [lastDiagnosis, setLastDiagnosis] = useState<DiagnosisResult | null>(null);
-  const [lastRunId, setLastRunId] = useState<string | null>(null);
+  const [lastAnalysisId, setLastAnalysisId] = useState<string | null>(null);
   const [lastLoggedBugId, setLastLoggedBugId] = useState<string | null>(null);
   const [memoryConfirmNotice, setMemoryConfirmNotice] = useState<{
     memId: string;
@@ -154,16 +152,17 @@ export function OverviewPage() {
   }, []);
 
   // Dynamic QA Metrics derived from scoped workspace runs & bugs
-  const isDefaultSeedScope =
-    currentUser.email.toLowerCase() === "dhanraj@codecatalyst.dev" &&
+  const isDemoWorkspace =
+    ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) &&
     activeProject.id === "proj-core";
   const passedInList = testRuns.filter((r) => r.status === "Passed").length;
   const failedInList = testRuns.filter((r) => r.status === "Failed").length;
   const activeRunsCount = testRuns.filter((r) => r.status === "Running").length;
 
-  const totalTests = (isDefaultSeedScope ? 144 : 0) + testRuns.length;
-  const testsPassed = (isDefaultSeedScope ? 127 : 0) + passedInList;
-  const testsFailed = (isDefaultSeedScope ? 18 : 0) + failedInList;
+  // Report only records in this workspace. Demo records are explicitly labeled below.
+  const totalTests = testRuns.length;
+  const testsPassed = passedInList;
+  const testsFailed = failedInList;
   const completedTotal = Math.max(1, testsPassed + testsFailed);
   const successRate =
     testsPassed + testsFailed === 0
@@ -173,9 +172,8 @@ export function OverviewPage() {
     testsPassed + testsFailed === 0
       ? "0.0"
       : ((testsFailed / completedTotal) * 100).toFixed(1);
-  const totalBugs = (isDefaultSeedScope ? 30 : 0) + bugs.length;
-  const criticalBugs =
-    bugs.filter((b) => b.severity === "Critical").length + (isDefaultSeedScope ? 5 : 0);
+  const totalBugs = bugs.length;
+  const criticalBugs = bugs.filter((b) => b.severity === "Critical").length;
   const activeBugsList = bugs.filter(
     (b) => b.status === "Open" || b.status === "In Progress" || b.status === "Reopened"
   );
@@ -231,22 +229,16 @@ export function OverviewPage() {
 
   const handleSubmitCodeTest = async () => {
     if (runnerState === "Loading") return;
-
     const cleanName = testName.trim();
     const cleanCode = code.trim();
     if (!cleanName || !cleanCode) {
-      setValidationMessage(
-        !cleanName && !cleanCode
-          ? "Provide both a Test Name and source code or scenario before running."
-          : !cleanName
-          ? "Test Name is required before submitting."
-          : "Source code or test scenario cannot be empty."
-      );
+      setValidationMessage(!cleanName && !cleanCode
+        ? "Provide both a Test Name and source code or scenario before submitting."
+        : !cleanName ? "Test Name is required before submitting." : "Source code or test scenario cannot be empty.");
       setRunnerState("InvalidInput");
-      setRunnerStatusDetail("Invalid input rejected before backend dispatch.");
+      setRunnerStatusDetail("Invalid input rejected before AI review.");
       return;
     }
-
     setValidationMessage(null);
     setRunnerStatusDetail(null);
     setLastLoggedBugId(null);
@@ -254,29 +246,11 @@ export function OverviewPage() {
     setLastDiagnosis(null);
     setRunnerState("Loading");
     setLiveElapsedMs(0);
-
-    const activeRun = addTestRun({
-      name: cleanName,
-      type: "Source Code",
-      status: "Running",
-      duration: "Running...",
-      issues: 0,
-      summary: `Submitted ${language} (${target}) to backend /api/ai/diagnose (no in-browser execution)...`,
-      logs: [
-        `> Project Scope: ${activeProject.id} (${currentUser.email})`,
-        `> Target: ${language} · ${target}`,
-        "> Dispatching to existing backend diagnostic API (/api/ai/diagnose)...",
-      ],
-    });
-    setLastRunId(activeRun.id);
-    setExpandedRunId(activeRun.id);
-
+    const analysisId = `AI-ANALYSIS-${Date.now()}`;
+    setLastAnalysisId(analysisId);
     const started = performance.now();
     stopTimers();
-    timerRef.current = window.setInterval(() => {
-      setLiveElapsedMs(Math.round(performance.now() - started));
-    }, 100);
-
+    timerRef.current = window.setInterval(() => setLiveElapsedMs(Math.round(performance.now() - started)), 100);
     const controller = new AbortController();
     abortControllerRef.current = controller;
     abortReasonRef.current = null;
@@ -284,203 +258,112 @@ export function OverviewPage() {
       abortReasonRef.current = "timeout";
       controller.abort();
     }, 30000);
-
     try {
       const resp = await fetch("/api/ai/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          testName: cleanName,
-          language,
-          target,
-          inputType: "Source code",
-          errorLog: errorLog.trim(),
-          code,
-          memories: memories.slice(0, 5),
-        }),
+        body: JSON.stringify({ testName: cleanName, projectId: activeProject.id, language, target, inputType: "Source code", errorLog: errorLog.trim(), code, memories: memories.slice(0, 5) }),
       });
       const data = await resp.json().catch(() => ({}));
       stopTimers();
       const totalMs = Math.max(1, Math.round(performance.now() - started));
       setLiveElapsedMs(totalMs);
-      const durationFormatted =
-        totalMs < 1000 ? `${totalMs}ms` : `${(totalMs / 1000).toFixed(2)}s`;
-
+      const durationFormatted = totalMs < 1000 ? `${totalMs}ms` : `${(totalMs / 1000).toFixed(2)}s`;
       if (!resp.ok) {
-        const reason =
-          data?.error ||
-          `Backend endpoint /api/ai/diagnose returned HTTP ${resp.status}.`;
+        const reason = data?.error || `AI review endpoint /api/ai/diagnose returned HTTP ${resp.status}.`;
         setRunnerState("BackendOffline");
-        setRunnerStatusDetail(
-          `${reason} Isolated server test runner endpoint (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) is not provided in this backend yet.`
-        );
-        updateTestRun(
-          activeRun.id,
-          {
-            status: "Failed",
-            duration: durationFormatted,
-            issues: 1,
-            summary: `Blocked: ${reason}`,
-            logs: [
-              `> HTTP ${resp.status} from /api/ai/diagnose`,
-              `> Error: ${reason}`,
-              `> Missing Runner Contract: ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}`,
-              "> Notice: Submitted code was NOT executed in browser.",
-            ],
-          },
-          true
-        );
+        setRunnerStatusDetail(`${reason} No code was executed. The isolated test runner (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) is not implemented yet.`);
         return;
       }
-
-      if (data.matchedMemoryId) {
-        incrementRetrieval(cleanName, 1, [data.matchedMemoryId]);
+      if (data.assessment !== "No obvious issue" && data.assessment !== "Potential issue") {
+        throw new Error("The AI response did not contain a valid assessment.");
       }
-
-      const diagStatus: "Passed" | "Failed" = data.status === "Passed" ? "Passed" : "Failed";
+      if (data.matchedMemoryId) incrementRetrieval(cleanName, 1, [data.matchedMemoryId]);
+      const diagStatus: "Analyzed" | "PotentialIssues" = data.assessment === "No obvious issue" ? "Analyzed" : "PotentialIssues";
       const fileLineRef = data.fileLine || `${target} (active editor)`;
-      const likelyCauseText = data.likelyCause || "Diagnostic analysis completed.";
-      const fixText =
-        data.suggestedFix || "Review failing branch and rerun via backend isolated test runner.";
-
+      const likelyCauseText = data.likelyCause || "AI review completed without additional detail.";
+      const fixText = data.suggestedFix || "Use an isolated test runner to verify behavior before accepting a fix.";
       const resultLogs = [
         `> Endpoint: POST /api/ai/diagnose (${durationFormatted})`,
         `> File & Line: ${fileLineRef}`,
-        `> Analysis Status: ${diagStatus} (AI diagnostic review — isolated runner verification pending)`,
-        `> Cause: ${likelyCauseText}`,
+        `> AI Assessment: ${data.assessment} (static review only — no code was executed)`,
+        `> Finding: ${likelyCauseText}`,
       ];
-
-      setLastDiagnosis({
-        status: diagStatus,
-        fileLine: fileLineRef,
-        likelyCause: likelyCauseText,
-        suggestedFix: fixText,
-        matchedMemoryId: data.matchedMemoryId,
-        logs: resultLogs,
-        verifiedByRunner: false,
-      });
+      setLastDiagnosis({ status: diagStatus, fileLine: fileLineRef, likelyCause: likelyCauseText, suggestedFix: fixText, matchedMemoryId: data.matchedMemoryId, logs: resultLogs, verifiedByRunner: false });
       setRunnerState(diagStatus);
-      setRunnerStatusDetail(
-        `Diagnosed via /api/ai/diagnose in ${durationFormatted}. Automated container execution requires ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}.`
-      );
-
-      updateTestRun(
-        activeRun.id,
-        {
-          status: diagStatus,
-          duration: durationFormatted,
-          issues: diagStatus === "Passed" ? 0 : Math.max(1, Number(data.issuesCount) || 1),
-          summary: `${fileLineRef}: ${likelyCauseText}`,
-          logs: resultLogs,
-        },
-        true
-      );
+      setRunnerStatusDetail(`AI review completed via /api/ai/diagnose in ${durationFormatted}. This is an analysis result, not a test execution.`);
     } catch (err) {
       stopTimers();
       const totalMs = Math.max(1, Math.round(performance.now() - started));
       setLiveElapsedMs(totalMs);
-      const durationFormatted = `${(totalMs / 1000).toFixed(2)}s`;
-
       if (err instanceof DOMException && err.name === "AbortError") {
         if (abortReasonRef.current === "timeout") {
           setRunnerState("Timeout");
-          setRunnerStatusDetail("Request timed out after 30.0s before backend responded.");
-          updateTestRun(
-            activeRun.id,
-            {
-              status: "Failed",
-              duration: "30.00s",
-              issues: 1,
-              summary: "Timed out after 30s waiting on backend response.",
-              logs: ["> TIMEOUT: Aborted after 30,000ms limit."],
-            },
-            true
-          );
+          setRunnerStatusDetail("AI review request timed out after 30 seconds. No test was executed.");
         } else {
           setRunnerState("Idle");
-          setRunnerStatusDetail("Run stopped by developer.");
-          updateTestRun(
-            activeRun.id,
-            {
-              status: "Failed",
-              duration: durationFormatted,
-              issues: 0,
-              summary: "Stopped by developer.",
-              logs: [`> Stopped by developer at ${durationFormatted}.`],
-            },
-            false
-          );
+          setRunnerStatusDetail("AI review request stopped by developer. No test was executed.");
         }
         return;
       }
-
-      const errMsg = err instanceof Error ? err.message : "Backend API unreachable.";
+      const errMsg = err instanceof Error ? err.message : "AI review service unavailable.";
       setRunnerState("BackendOffline");
-      setRunnerStatusDetail(`${errMsg} Check that the Express server is running on port 3000.`);
-      updateTestRun(
-        activeRun.id,
-        {
-          status: "Failed",
-          duration: durationFormatted,
-          issues: 1,
-          summary: `Backend offline: ${errMsg}`,
-          logs: [
-            `> Network error calling /api/ai/diagnose: ${errMsg}`,
-            "> No in-browser fallback execution performed.",
-          ],
-        },
-        true
-      );
+      setRunnerStatusDetail(`${errMsg} No in-browser or backend test execution was performed.`);
     } finally {
       abortControllerRef.current = null;
       abortReasonRef.current = null;
     }
   };
 
-  const handleConfirmSaveTaskMemory = () => {
+  const handleConfirmSaveTaskMemory = async () => {
     if (!lastDiagnosis) return;
-    const result = confirmSaveMemory({
-      origin: "Overview Code Runner",
-      title: `${testName.trim() || "Code Task"} · ${lastDiagnosis.fileLine}`,
-      body: lastDiagnosis.likelyCause,
-      category: lastDiagnosis.verifiedByRunner ? "Successful fixes" : "Developer observations",
-      fix: lastDiagnosis.suggestedFix,
-      source: `Overview · ${lastRunId || "Submission"}`,
-      test: lastRunId || "PENDING-RUNNER",
-      bug: lastLoggedBugId || "Unlinked",
-      verifiedByPassingRun: lastDiagnosis.verifiedByRunner,
-    });
-    setMemoryConfirmNotice({
-      memId: result.memory.memId,
-      duplicate: result.duplicate,
-      backendError: result.backendError,
-    });
+    try {
+      const result = await confirmSaveMemory({
+        origin: "Overview Code Runner",
+        title: `${testName.trim() || "Code Task"} · ${lastDiagnosis.fileLine}`,
+        body: lastDiagnosis.likelyCause,
+        category: lastDiagnosis.verifiedByRunner ? "Successful fixes" : "Developer observations",
+        fix: lastDiagnosis.suggestedFix,
+        source: `Overview AI Review · ${lastAnalysisId || "Submission"}`,
+        test: lastAnalysisId || "AI-ANALYSIS",
+        bug: lastLoggedBugId || "Unlinked",
+        verifiedByPassingRun: lastDiagnosis.verifiedByRunner,
+      });
+      setMemoryConfirmNotice({
+        memId: result.memory.memId,
+        duplicate: result.duplicate,
+        backendError: result.backendError,
+      });
+    } catch (error) {
+      setMemoryConfirmNotice({
+        memId: "NOT-SAVED",
+        duplicate: false,
+        backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.",
+      });
+    }
   };
 
   const handleLogManualBug = () => {
     if (!lastDiagnosis || lastLoggedBugId) return;
     const created = addBug({
-      title: `${testName.trim() || "Test Failure"} (${lastDiagnosis.fileLine})`,
-      description: lastDiagnosis.likelyCause,
-      severity: "High",
+      title: `${testName.trim() || "Potential Issue"} (${lastDiagnosis.fileLine})`,
+      description: `AI-suggested finding — not yet confirmed by execution. ${lastDiagnosis.likelyCause}`,
+      severity: "Medium",
       status: "Open",
-      priority: "P1 - High",
-      relatedTest: lastRunId || "SUBMISSION",
+      priority: "P2 - Medium",
+      relatedTest: `${testName.trim() || "Code review"} · ${lastAnalysisId || "AI analysis"}`,
       stepsToReproduce: [
         `Inspect ${lastDiagnosis.fileLine}`,
         `Submit "${testName.trim() || "Test"}" (${language} / ${target})`,
         `Observe error: ${errorLog || lastDiagnosis.likelyCause}`,
       ],
-      expectedResult: "Isolated backend test runner passes all assertions.",
+      expectedResult: "Verify this behavior with an isolated test runner; the AI review did not execute code.",
       actualResult: errorLog || lastDiagnosis.likelyCause,
       suggestedFix: lastDiagnosis.suggestedFix,
       linkedMemory: lastDiagnosis.matchedMemoryId,
     });
     setLastLoggedBugId(created.id);
-    if (lastRunId) {
-      updateTestRun(lastRunId, { relatedBugId: created.id }, false);
-    }
   };
 
   const lineCount = code ? code.split("\n").length : 0;
@@ -488,7 +371,18 @@ export function OverviewPage() {
   return (
     <ShellLayout breadcrumbLabel="Overview">
       {/* Page Title & Quick Actions Header */}
-      <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+      
+
+      {isDemoWorkspace && (
+        <div
+          role="note"
+          className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary"
+        >
+          Demo workspace data: example test runs, bugs, and memories are shown for demonstration.
+          These records are not evidence that tests were executed against your application.
+        </div>
+      )}
+<section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <h2 className="font-headline text-headline-lg text-on-surface text-balance">
@@ -503,7 +397,7 @@ export function OverviewPage() {
             </span>
           </div>
           <p className="font-body text-body-md text-text-secondary">
-            Submit code for backend diagnostics, inspect file/line failure references, review recalled Hindsight fixes, and manage scoped test runs.
+            Submit code for AI review, inspect potential issues and suggested fixes, review Hindsight context, and manage actual test-run records separately.
           </p>
         </div>
 
@@ -554,9 +448,8 @@ export function OverviewPage() {
               </span>
             </div>
             <p className="font-body text-body-sm text-on-surface">
-              Submitted code is never executed in your browser. Only existing backend endpoints (
-              <span className="font-mono text-secondary">/api/ai/diagnose</span>) are called; isolated sandboxed runner (
-              <span className="font-mono text-warning">{MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>) and Hindsight storage APIs still require backend team implementation.
+              Submitted code is reviewed by AI and is never executed in the browser. Hindsight Retain, Recall, and Reflect use the authenticated workspace backend. Automated isolated test execution is not implemented yet (
+              <span className="font-mono text-warning">{MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
@@ -738,9 +631,9 @@ export function OverviewPage() {
             </article>
           </section>
 
-          {/* 2. Code Submission & Backend Test Runner */}
+          {/* 2. Code Submission & AI Review */}
           <section
-            aria-label="Developer Code Submission and Test Runner"
+            aria-label="Developer Code Submission and AI Review"
             className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md"
           >
             <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-sm pb-gutter-md border-b border-outline">
@@ -977,18 +870,18 @@ export function OverviewPage() {
                 )}
               </div>
 
-              {/* Right: Execution Progress, Failure File/Line & Suggested Fix */}
+              {/* Right: AI Review Status, Potential Findings & Suggested Fix */}
               <div className="lg:col-span-5 flex flex-col rounded border border-outline bg-surface-secondary overflow-hidden">
                 <div className="px-gutter-md py-gutter-xs bg-surface border-b border-outline flex items-center justify-between gap-gutter-sm">
                   <span className="inline-flex items-center gap-gutter-xs font-mono text-mono-sm text-on-surface">
                     <Terminal className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-                    <span>Execution &amp; Diagnosis</span>
+                    <span>AI Code Review</span>
                   </span>
                   <span
                     className={`font-mono text-mono-sm tabular-nums ${
-                      runnerState === "Passed"
+                      runnerState === "Analyzed"
                         ? "text-success"
-                        : runnerState === "Failed"
+                        : runnerState === "PotentialIssues"
                         ? "text-error"
                         : runnerState === "Loading"
                         ? "text-running"
@@ -1004,7 +897,7 @@ export function OverviewPage() {
                 {/* Progress Bar */}
                 <div
                   role="progressbar"
-                  aria-label="Test execution progress"
+                  aria-label="AI review progress"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={
@@ -1018,9 +911,9 @@ export function OverviewPage() {
                 >
                   <div
                     className={`h-full transition-all duration-surface-enter ${
-                      runnerState === "Passed"
+                      runnerState === "Analyzed"
                         ? "w-full bg-success"
-                        : runnerState === "Failed"
+                        : runnerState === "PotentialIssues"
                         ? "w-full bg-error"
                         : runnerState === "Loading"
                         ? "w-3/5 bg-running"
@@ -1036,7 +929,7 @@ export function OverviewPage() {
                     <div className="flex-1 flex flex-col items-center justify-center text-center gap-gutter-xs py-gutter-lg">
                       <Clock className="w-6 h-6 text-text-secondary" aria-hidden="true" />
                       <p className="font-body text-body-sm text-text-secondary max-w-xs">
-                        Click <span className="text-on-surface font-medium">Submit &amp; Diagnose</span> to dispatch code to{" "}
+                        Click <span className="text-on-surface font-medium">Submit &amp; Diagnose</span> to request an AI review from{" "}
                         <span className="font-mono text-secondary">/api/ai/diagnose</span>.
                       </p>
                     </div>
@@ -1077,7 +970,7 @@ export function OverviewPage() {
                     >
                       <div className="flex items-center gap-gutter-xs font-label text-label-md">
                         <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Execution Timeout (30.0s)</span>
+                        <span>AI Review Timeout (30.0s)</span>
                       </div>
                       <p className="font-body text-body-sm text-text-secondary">
                         {runnerStatusDetail ||
@@ -1093,11 +986,11 @@ export function OverviewPage() {
                     >
                       <div className="flex items-center gap-gutter-xs font-label text-label-md text-warning">
                         <Unplug className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Backend Runner / Service Unavailable</span>
+                        <span>AI Review Service Unavailable</span>
                       </div>
                       <p className="font-body text-body-sm text-text-secondary">
                         {runnerStatusDetail ||
-                          "Cannot execute submitted code: no isolated backend test runner endpoint exists yet."}
+                          "The AI review service could not be reached. No code was executed; the isolated backend test runner is not implemented yet."}
                       </p>
                       <div className="p-gutter-xs rounded bg-surface-secondary border border-outline font-mono text-mono-sm text-text-secondary flex flex-col gap-1">
                         <span className="text-secondary">Required Backend Endpoints:</span>
@@ -1107,11 +1000,11 @@ export function OverviewPage() {
                     </div>
                   )}
 
-                  {(runnerState === "Passed" || runnerState === "Failed") && (
+                  {(runnerState === "Analyzed" || runnerState === "PotentialIssues") && (
                     <>
                       <div
                         className={`p-gutter-sm rounded border flex flex-col gap-1 ${
-                          runnerState === "Passed"
+                          runnerState === "Analyzed"
                             ? "bg-surface border-success"
                             : "bg-surface border-error"
                         }`}
@@ -1119,16 +1012,16 @@ export function OverviewPage() {
                         <div className="flex items-center justify-between gap-gutter-sm">
                           <span
                             className={`inline-flex items-center gap-gutter-xs font-label text-label-md ${
-                              runnerState === "Passed" ? "text-success" : "text-error"
+                              runnerState === "Analyzed" ? "text-success" : "text-error"
                             }`}
                           >
-                            {runnerState === "Passed" ? (
+                            {runnerState === "Analyzed" ? (
                               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                             ) : (
                               <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                             )}
                             <span>
-                              {runnerState === "Passed" ? "Checks Passed" : "Defect Detected"}
+                              {runnerState === "Analyzed" ? "No obvious issue identified" : "Potential issue identified"}
                             </span>
                           </span>
                           <span className="font-mono text-mono-sm text-secondary">
@@ -1137,9 +1030,9 @@ export function OverviewPage() {
                         </div>
                         <p className="font-body text-body-sm text-on-surface">
                           {lastDiagnosis?.likelyCause ||
-                            (runnerState === "Passed"
-                              ? "All assertions passed cleanly."
-                              : "Sample failure preview at src/webhooks/stripeHandler.ts:6-9.")}
+                            (runnerState === "Analyzed"
+                              ? "The AI review did not identify an obvious issue. This is not proof that the code passes tests."
+                              : "The AI review identified a potential issue. Verify it with actual tests before treating it as confirmed.")}
                         </p>
                       </div>
 
@@ -1222,7 +1115,7 @@ export function OverviewPage() {
                     className="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded bg-surface-elevated border border-outline text-on-surface hover:border-primary disabled:opacity-50 font-label text-label-sm"
                   >
                     <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Rerun Check</span>
+                    <span>Run AI Review</span>
                   </button>
                 </div>
               </div>
@@ -1231,14 +1124,14 @@ export function OverviewPage() {
             {memoryConfirmNotice && (
               <div
                 role="status"
-                className="p-gutter-sm rounded bg-surface-secondary border border-warning flex flex-col gap-1"
+                className="p-gutter-sm rounded bg-surface-secondary border border-success flex flex-col gap-1"
               >
                 <span className="font-mono text-mono-sm text-on-surface">
                   {memoryConfirmNotice.duplicate
-                    ? `Duplicate skipped — existing entry ${memoryConfirmNotice.memId} retained in ${activeProject.name}.`
-                    : `Confirmed locally as ${memoryConfirmNotice.memId} (Unverified until backend test runner passes).`}
+                    ? `Duplicate retained in Hindsight as ${memoryConfirmNotice.memId}.`
+                    : `Saved to Hindsight as ${memoryConfirmNotice.memId} (unverified until backend test runner passes).`}
                 </span>
-                <span className="font-body text-body-sm text-warning">
+                <span className="font-body text-body-sm text-success">
                   {memoryConfirmNotice.backendError}
                 </span>
               </div>
@@ -1591,14 +1484,14 @@ export function OverviewPage() {
                   {WEEKLY_EXECUTION_ACTIVITY.map((d, idx) => {
                     const sessionPassedDelta = Math.max(0, passedInList - 2);
                     const sessionFailedDelta = Math.max(0, failedInList - 1);
-                    const dayPassed = isDefaultSeedScope
+                    const dayPassed = isDemoWorkspace
                       ? d.highlight
                         ? d.passed + sessionPassedDelta
                         : d.passed
                       : d.highlight
                       ? passedInList
                       : 0;
-                    const dayFailed = isDefaultSeedScope
+                    const dayFailed = isDemoWorkspace
                       ? d.highlight
                         ? d.failed + sessionFailedDelta
                         : d.failed

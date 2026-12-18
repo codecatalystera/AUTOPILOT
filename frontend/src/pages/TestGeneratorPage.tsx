@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { BookmarkCheck, Bot, Play, Sparkles, Terminal, Wand2 } from "lucide-react";
 import { HindsightSuggestionCard } from "../components/HindsightSuggestionCard";
 import { ShellLayout } from "../components/ShellLayout";
@@ -15,44 +15,6 @@ interface GeneratedCase {
   category: CaseCategory;
   selected: boolean;
 }
-
-const INITIAL_CASES: GeneratedCase[] = [
-  {
-    id: "gc-1",
-    title: "Valid login with registered email & password",
-    expected: "Expected: 200 OK, JWT issued, redirect to dashboard",
-    category: "Positive",
-    selected: true,
-  },
-  {
-    id: "gc-2",
-    title: "Reject login with incorrect password",
-    expected: "Expected: 401 Unauthorized, generic error message",
-    category: "Negative",
-    selected: true,
-  },
-  {
-    id: "gc-3",
-    title: "Block SQL injection payload in email field",
-    expected: "Expected: 400 Validation Error, parameterized query safe",
-    category: "Security",
-    selected: true,
-  },
-  {
-    id: "gc-4",
-    title: "Empty email or whitespace-only password",
-    expected: "Expected: Client & server 422 field validation error",
-    category: "Boundary",
-    selected: true,
-  },
-  {
-    id: "gc-5",
-    title: "Trigger rate limit after 5 failed attempts",
-    expected: "Expected: 429 Too Many Requests with Retry-After header",
-    category: "Edge Case",
-    selected: true,
-  },
-];
 
 const SOURCE_TABS: SourceTab[] = ["Natural Language", "Source Code", "API Docs", "Feature Spec"];
 
@@ -73,7 +35,6 @@ function categoryBadgeClass(category: CaseCategory): string {
 
 export function TestGeneratorPage() {
   const {
-    addTestRun,
     activeProject,
     memories,
     navigate,
@@ -81,20 +42,12 @@ export function TestGeneratorPage() {
     confirmSaveMemory,
     suggestSolutionForTask,
   } = useWorkspace();
-  const runTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (runTimerRef.current) window.clearTimeout(runTimerRef.current);
-    };
-  }, []);
-
   const [activeTab, setActiveTab] = useState<SourceTab>("Natural Language");
   const [prompt, setPrompt] = useState(
     "Test whether a registered user can log in with the correct password and cannot log in with an incorrect password. Include rate-limiting and SQL injection checks."
   );
-  const [suiteName, setSuiteName] = useState("Sample login suite");
-  const [cases, setCases] = useState<GeneratedCase[]>(INITIAL_CASES);
+  const [suiteName, setSuiteName] = useState("No suite generated");
+  const [cases, setCases] = useState<GeneratedCase[]>([]);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
 
@@ -113,11 +66,16 @@ export function TestGeneratorPage() {
   const [assistantError, setAssistantError] = useState<string | null>(null);
   const [customAssistantPrompt, setCustomAssistantPrompt] = useState("");
   const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
+  const [savingPattern, setSavingPattern] = useState(false);
 
   const handleGenerateCases = async () => {
     if (!prompt.trim() || generating) return;
     setGenerating(true);
     setGenError(null);
+    setCases([]);
+    setSuiteName("Generating suite...");
+    setConsoleStatus("Running");
+    setConsoleOutput("> Requesting test cases from the AI service...");
     setActiveStep(2);
 
     try {
@@ -126,6 +84,7 @@ export function TestGeneratorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sourceType: activeTab,
+          projectId: activeProject.id,
           content: prompt.trim(),
           memories: memories.slice(0, 5),
         }),
@@ -136,84 +95,48 @@ export function TestGeneratorPage() {
       }
 
       const generated = Array.isArray(data.cases) ? data.cases : [];
-      if (generated.length > 0) {
-        setCases(
-          generated.map(
-            (c: { title: string; expected: string; category: CaseCategory }, idx: number) => ({
-              id: `gen-${Date.now()}-${idx}`,
-              title: c.title,
-              expected: c.expected.startsWith("Expected:") ? c.expected : `Expected: ${c.expected}`,
-              category: c.category || "Positive",
-              selected: true,
-            })
+      const validCases = generated.filter(
+        (item: unknown): item is { title: string; expected: string; category?: CaseCategory } =>
+          Boolean(
+            item &&
+            typeof item === "object" &&
+            typeof (item as { title?: unknown }).title === "string" &&
+            (item as { title: string }).title.trim() &&
+            typeof (item as { expected?: unknown }).expected === "string" &&
+            (item as { expected: string }).expected.trim()
           )
-        );
-        setSuiteName(data.suiteName || "AI Generated Suite");
-        setConsoleStatus("Ready");
-        setConsoleOutput(
-          `> Generated ${generated.length} test cases for "${data.suiteName || "AI Suite"}" via /api/ai/generate-tests.\n> Source type: ${activeTab}\n> Review cases and dispatch when backend runner is available.`
-        );
+      );
+      if (validCases.length === 0) {
+        throw new Error("The AI service returned no valid test cases. Please retry with a clearer requirement.");
       }
+
+      setCases(
+        validCases.map((item, idx) => ({
+          id: `gen-${Date.now()}-${idx}`,
+          title: item.title.trim(),
+          expected: item.expected.trim().startsWith("Expected:")
+            ? item.expected.trim()
+            : `Expected: ${item.expected.trim()}`,
+          category: item.category && ["Positive", "Negative", "Security", "Boundary", "Edge Case"].includes(item.category)
+            ? item.category
+            : "Positive",
+          selected: true,
+        }))
+      );
+      setSuiteName(typeof data.suiteName === "string" && data.suiteName.trim()
+        ? data.suiteName.trim()
+        : "AI Generated Suite");
+      setConsoleStatus("Ready");
+      setConsoleOutput(
+        `> Received ${validCases.length} test cases from /api/ai/generate-tests.\n> Source type: ${activeTab}\n> These are AI-generated suggestions, not executed tests.\n> Backend test execution is not available yet.`
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to generate test cases.";
-      setGenError(`${msg} Synthesized a local draft spec template from your requirement below.`);
-
-      const cleanTopic = prompt.trim().split(/[.!?\n]/)[0].slice(0, 48);
-      const suggestion = suggestSolutionForTask(prompt);
-      const matchedMem = suggestion?.matchedMemories[0]?.memory;
-      if (matchedMem) {
-        incrementRetrieval(cleanTopic, 1, [matchedMem.memId]);
-      }
-      const fallbackSuite = `${cleanTopic || "Specification"} Suite`;
-      const fallbackCases: GeneratedCase[] = [
-        {
-          id: `gen-${Date.now()}-1`,
-          title: `Valid execution path for ${cleanTopic || "target flow"}`,
-          expected: "Expected: Nominal response 200 OK with expected payload state",
-          category: "Positive",
-          selected: true,
-        },
-        {
-          id: `gen-${Date.now()}-2`,
-          title: `Reject malformed or unauthorized input on ${activeTab}`,
-          expected: "Expected: Explicit 400/401 error without partial state mutation",
-          category: "Negative",
-          selected: true,
-        },
-        {
-          id: `gen-${Date.now()}-3`,
-          title: matchedMem
-            ? `Regression guard (${matchedMem.memId} · ${matchedMem.source}): ${matchedMem.title}`
-            : "Sanitize untrusted input payloads & injection vectors",
-          expected: matchedMem?.fix
-            ? `Expected: Enforces "${matchedMem.fix}" cleanly`
-            : "Expected: Parameterized handling blocks injection",
-          category: "Security",
-          selected: true,
-        },
-        {
-          id: `gen-${Date.now()}-4`,
-          title: "Handle empty, null, and zero-length boundary values",
-          expected: "Expected: Deterministic 422 validation or safe fallback value",
-          category: "Boundary",
-          selected: true,
-        },
-        {
-          id: `gen-${Date.now()}-5`,
-          title: "Concurrent duplicate request & burst rate-limit check",
-          expected: "Expected: Single atomic mutation; retries deduplicated or 429 throttled",
-          category: "Edge Case",
-          selected: true,
-        },
-      ];
-      setSuiteName(fallbackSuite);
-      setCases(fallbackCases);
+      setCases([]);
+      setSuiteName("No suite generated");
+      setGenError(msg);
       setConsoleStatus("Error");
-      setConsoleOutput(
-        `> Notice: ${msg}\n> Synthesized 5 draft test cases from "${cleanTopic}"${
-          matchedMem ? ` + recalled ${matchedMem.memId} (${matchedMem.source}, ${matchedMem.date})` : ""
-        }.`
-      );
+      setConsoleOutput(`> Generation failed: ${msg}\n> No test cases were created.\n> Check the connection and retry.`);
     } finally {
       setGenerating(false);
     }
@@ -229,38 +152,38 @@ export function TestGeneratorPage() {
 
     setActiveStep(3);
     setConsoleStatus("Error");
-    const lines = [
-      `> Suite queued: ${suiteName} (${selectedCases.length} selected cases)`,
-      `> Blocked: Isolated backend runner endpoint (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) is not implemented yet.`,
-      `> Action required: Implement ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} on the backend to execute generated cases without faking pass results.`,
-    ];
-    setConsoleOutput(lines.join("\n"));
-
-    addTestRun({
-      name: suiteName,
-      type: "Generated Suite",
-      status: "Failed",
-      duration: "0ms",
-      issues: 1,
-      summary: `Blocked: ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} not implemented on backend.`,
-      logs: lines,
-    });
+    setConsoleOutput(
+      [
+        `> Execution was not started for "${suiteName}".`,
+        `> Blocked: ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} is not implemented.`,
+        `> Selected cases: ${selectedCases.length}.`,
+        "> No test run was created and no pass/fail result was recorded.",
+      ].join("\n")
+    );
   };
 
-  const handleConfirmSaveSuite = () => {
-    const res = confirmSaveMemory({
-      origin: "Test Generator",
-      title: `Suite Spec: ${suiteName}`,
-      body: `Generated ${cases.length} cases for ${activeTab}: ${prompt.trim().slice(0, 180)}`,
-      category: "Testing patterns",
-      source: `Test Generator · ${activeProject.name}`,
-      verifiedByPassingRun: false,
-    });
-    setConfirmMsg(
-      `${res.duplicate ? `Duplicate merged (${res.memory.memId}). ` : `Saved locally as ${res.memory.memId}. `}${
-        res.backendError
-      }`
-    );
+  const handleConfirmSaveSuite = async () => {
+    if (cases.length === 0 || savingPattern) return;
+    setSavingPattern(true);
+    try {
+      const res = await confirmSaveMemory({
+        origin: "Test Generator",
+        title: `Suite Spec: ${suiteName}`,
+        body: `Generated ${cases.length} cases for ${activeTab}: ${prompt.trim().slice(0, 180)}`,
+        category: "Testing patterns",
+        source: `Test Generator · ${activeProject.name}`,
+        verifiedByPassingRun: false,
+      });
+      setConfirmMsg(
+        (res.duplicate
+          ? "Duplicate merged (" + res.memory.memId + "). "
+          : "Saved to Hindsight as " + res.memory.memId + ". ") + res.backendError
+      );
+    } catch (error) {
+      setConfirmMsg(error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.");
+    } finally {
+      setSavingPattern(false);
+    }
   };
 
   const handleAskAssistant = async (promptText: string) => {
@@ -275,6 +198,7 @@ export function TestGeneratorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: `${clean}\n\nActive Suite: ${suiteName}\nRequirement: ${prompt}`,
+          projectId: activeProject.id,
           memories: memories.slice(0, 5),
         }),
       });
@@ -286,7 +210,10 @@ export function TestGeneratorPage() {
       if (recalledIds.length > 0) {
         incrementRetrieval(clean.slice(0, 40), recalledIds.length, recalledIds);
       }
-      setAssistantReply(data.reply || "Analysis completed.");
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("The AI assistant returned an empty response.");
+      }
+      setAssistantReply(data.reply.trim());
       setCustomAssistantPrompt("");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to reach AI Assistant.";
@@ -311,7 +238,7 @@ export function TestGeneratorPage() {
   const workflowSteps = [
     { num: 1, label: "1. Requirement", dot: "bg-primary", border: "border-primary", page: null },
     { num: 2, label: "2. AI Generate", dot: "bg-secondary", border: "border-secondary", page: null },
-    { num: 3, label: "3. Execute", dot: "bg-running", border: "border-running", page: null },
+    { num: 3, label: "3. Execution Readiness", dot: "bg-running", border: "border-running", page: null },
     { num: 4, label: "4. Root Cause", dot: "bg-info", border: "border-info", page: "bug-intelligence" as const },
     { num: 5, label: "5. Bug Report", dot: "bg-error", border: "border-error", page: "bug-reports" as const },
     { num: 6, label: "6. Hindsight", dot: "bg-success", border: "border-success", page: "memory-center" as const },
@@ -409,10 +336,11 @@ export function TestGeneratorPage() {
               <button
                 type="button"
                 onClick={handleConfirmSaveSuite}
+                disabled={cases.length === 0 || savingPattern}
                 className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-secondary hover:border-secondary font-label text-label-sm"
               >
                 <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Confirm &amp; Save Pattern</span>
+                <span>{savingPattern ? "Saving..." : "Confirm &amp; Save Pattern"}</span>
               </button>
 
               <button
@@ -464,12 +392,16 @@ export function TestGeneratorPage() {
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary text-on-secondary hover:opacity-90 disabled:opacity-50 transition-opacity duration-state-change"
               >
                 <Play className="w-4 h-4" aria-hidden="true" />
-                <span className="font-label text-label-md">Queue Selected ({selectedCount})</span>
+                <span className="font-label text-label-md">Check Execution Readiness ({selectedCount})</span>
               </button>
             </header>
 
             <ul className="flex flex-col gap-gutter-sm">
-              {cases.map((tc) => (
+              {cases.length === 0 ? (
+                <li className="p-gutter-md rounded bg-surface-secondary border border-outline text-body-sm text-text-secondary">
+                  {generating ? "Generating test cases..." : "No test cases generated yet. Submit a requirement above to request AI-generated cases."}
+                </li>
+              ) : cases.map((tc) => (
                 <li
                   key={tc.id}
                   className="p-gutter-md rounded bg-surface-secondary border border-outline flex items-start justify-between gap-gutter-md"
@@ -504,7 +436,7 @@ export function TestGeneratorPage() {
             <header className="px-gutter-lg py-gutter-md bg-surface-secondary border-b border-outline flex items-center justify-between">
               <div className="flex items-center gap-gutter-sm">
                 <Terminal className="w-4 h-4 text-secondary" aria-hidden="true" />
-                <h3 className="font-title text-title-md text-on-surface">Execution Console</h3>
+                <h3 className="font-title text-title-md text-on-surface">Execution Readiness</h3>
               </div>
               <span
                 className={`font-mono text-mono-sm ${

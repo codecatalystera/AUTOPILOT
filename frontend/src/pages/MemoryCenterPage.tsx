@@ -182,9 +182,8 @@ export function MemoryCenterPage() {
     setRetainValidationError(null);
     const source = "Memory Center · " + activeProject.name;
     try {
-      await hindsightRequest("retain", { projectId: activeProject.id, title: retainTitle.trim(), body: retainBody.trim(), fix: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, source, verified: verifiedByPassingRun });
-      const res = confirmSaveMemory({ origin: "Memory Center", title: retainTitle.trim(), body: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, fix: retainBody.trim(), source, verifiedByPassingRun });
-      setRetainNotice({ memId: res.memory.memId, duplicate: res.duplicate, verified: Boolean(res.memory.verified), backendError: "Successfully retained in your isolated Hindsight workspace." });
+      const res = await confirmSaveMemory({ origin: "Memory Center", title: retainTitle.trim(), body: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, fix: retainBody.trim(), source, verifiedByPassingRun });
+      setRetainNotice({ memId: res.memory.memId, duplicate: res.duplicate, verified: Boolean(res.memory.verified), backendError: res.backendError });
       setSelectedMemId(res.memory.memId);
       setRecallQuery(retainTitle.trim().split(/\s+/).slice(0, 4).join(" "));
       addMemoryOp("RETAIN · Hindsight", res.memory.memId + " · " + activeProject.id, "text-success");
@@ -247,6 +246,8 @@ export function MemoryCenterPage() {
 
   return (
     <ShellLayout breadcrumbLabel="Memory Center" searchPlaceholder="Search memories, tests, or bugs...">
+      {["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core" && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Seeded example memories are shown in this default workspace. New Retain actions are stored in remote Hindsight; seeded examples are not remote-retained memories.</div>}
+
       {/* Header & Service State Switcher */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">

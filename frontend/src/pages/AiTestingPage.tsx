@@ -16,7 +16,6 @@ import {
   ShieldAlert,
   Square,
   Unplug,
-  XCircle,
 } from "lucide-react";
 import { HindsightSuggestionCard } from "../components/HindsightSuggestionCard";
 import { ShellLayout } from "../components/ShellLayout";
@@ -25,8 +24,8 @@ import { MemoryCategory } from "../types";
 import { MISSING_BACKEND_CAPABILITIES } from "../utils/codeRunner";
 
 type ExecutionPreviewState =
-  | "Passed"
-  | "Failed"
+  | "Analyzed"
+  | "PotentialIssues"
   | "Running"
   | "Empty"
   | "InvalidInput"
@@ -82,8 +81,8 @@ const DEFAULT_ERROR_LOG =
   "Error: Order ord_98412 already marked paid for event evt_3Qx9Lk2e (concurrent retry at src/webhooks/stripeHandler.ts:7)";
 
 const DEFAULT_FINDING: FindingState = {
-  testId: "TEST-209",
-  findingTitle: "TEST-209 · Concurrent Stripe webhook retry",
+  testId: "SAMPLE-ANALYSIS",
+  findingTitle: "Sample AI Review · Concurrent Stripe webhook retry",
   fileLine: "src/webhooks/stripeHandler.ts:6–9",
   likelyCause:
     "Likely cause: Non-atomic check-then-act allows concurrent retries to call markPaid() twice before record(event.id) commits.",
@@ -93,7 +92,7 @@ const DEFAULT_FINDING: FindingState = {
   matchedMemoryTitle: "Enforce idempotency keys on Stripe webhook retries",
   matchedMemorySource: "QA-104 · TEST-209",
   matchedMemoryDate: "2026-12-14 14:22 UTC",
-  matchedMemoryVerified: true,
+  matchedMemoryVerified: false,
   matchReason:
     "Concurrent Stripe webhook retry / duplicate event.id signature matches prior order-state race in QA-104.",
   relevance: "96% relevance",
@@ -111,8 +110,8 @@ const PREVIEW_STATES: Array<{
   label: string;
   textClass: string;
 }> = [
-  { id: "Passed", label: "Passed", textClass: "text-success" },
-  { id: "Failed", label: "Failed", textClass: "text-error" },
+  { id: "Analyzed", label: "AI Review Complete", textClass: "text-success" },
+  { id: "PotentialIssues", label: "Potential Issue", textClass: "text-warning" },
   { id: "Running", label: "Running", textClass: "text-running" },
   { id: "Empty", label: "Empty", textClass: "text-text-secondary" },
   { id: "InvalidInput", label: "Invalid Input", textClass: "text-warning" },
@@ -125,7 +124,6 @@ export function AiTestingPage() {
     memories,
     activeProject,
     confirmSaveMemory,
-    addTestRun,
     addBug,
     settings,
     aiConfigured,
@@ -167,7 +165,7 @@ export function AiTestingPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Execution & Results state
-  const [execState, setExecState] = useState<ExecutionPreviewState>("Failed");
+  const [execState, setExecState] = useState<ExecutionPreviewState>("Empty");
   const [durationLabel, setDurationLabel] = useState("2.45s");
   const [apiErrorDetail, setApiErrorDetail] = useState<string | null>(null);
   const [finding, setFinding] = useState<FindingState>(DEFAULT_FINDING);
@@ -216,24 +214,69 @@ export function AiTestingPage() {
     setAgentInput("");
     setAgentBusy(true);
 
+    const wantsTestGeneration =
+      /\b(generate|create|write|prepare)\b[\s\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
+      /\b(test cases?|test suite)\b[\s\S]*\b(generate|create|write)\b/i.test(clean) ||
+      (/\b(test|testing)\b/i.test(clean) &&
+        /\b(page|form|login|sign[\s-]?in|authentication|endpoint|api|feature|workflow|flow)\b/i.test(clean) &&
+        /\b(with|cover|include|valid|invalid|empty|expected|cases?)\b/i.test(clean));
+    const endpoint = wantsTestGeneration ? "/api/ai/generate-tests" : "/api/ai/agent";
+
     try {
-      const resp = await fetch("/api/ai/agent", {
+      const requestBody = wantsTestGeneration
+        ? {
+            sourceType: "Natural Language",
+            projectId: activeProject.id,
+            content: [clean, includeEditorCode && code.trim() ? `Editor code:\n${code}` : ""]
+              .filter(Boolean)
+              .join("\n\n"),
+            memories: memories.slice(0, 5),
+          }
+        : {
+            prompt: clean,
+            projectId: activeProject.id,
+            code: includeEditorCode ? code : undefined,
+            memories: memories.slice(0, 5),
+          };
+      const resp = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: clean,
-          code: includeEditorCode ? code : undefined,
-          memories: memories.slice(0, 5),
-        }),
+        body: JSON.stringify(requestBody),
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        throw new Error(data?.error || `AI Agent returned HTTP ${resp.status}`);
+        throw new Error(data?.error || `${endpoint} returned HTTP ${resp.status}`);
+      }
+
+      if (wantsTestGeneration) {
+        const cases = Array.isArray(data.cases) ? data.cases : [];
+        if (cases.length === 0) {
+          throw new Error("The test-generation endpoint returned no test cases. Please retry or check the Groq server response.");
+        }
+        const formattedCases = cases
+          .map((testCase: { title?: string; expected?: string; category?: string }, index: number) =>
+            `${index + 1}. [${testCase.category || "Test"}] ${testCase.title || "Untitled test"}\n   Expected: ${testCase.expected || "Not provided"}`
+          )
+          .join("\n\n");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: "agent",
+            meta: `Groq Test Generation · ${cases.length} cases`,
+            text: `${data.suiteName || "Generated Test Suite"}\n\n${formattedCases}\n\nAI-generated suggestions only; no tests were executed.`,
+            category: "Testing patterns",
+          },
+        ]);
+        return;
       }
 
       const recalledIds = Array.isArray(data.recalledIds) ? data.recalledIds : [];
       if (recalledIds.length > 0) {
         incrementRetrieval(clean.slice(0, 48), recalledIds.length, recalledIds);
+      }
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("The AI agent returned an empty reply. No analysis was displayed.");
       }
 
       setMessages((prev) => [
@@ -245,13 +288,13 @@ export function AiTestingPage() {
             recalledIds.length > 0
               ? `Groq + Hindsight Recall · ${recalledIds.join(", ")}`
               : "Groq AI Analysis",
-          text: data.reply || "Analysis complete.",
+          text: data.reply,
           suggestedFix: data.suggestedFix,
           category: (data.category as MemoryCategory) || "Developer observations",
         },
       ]);
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : "Failed to reach /api/ai/agent.";
+      const errMsg = err instanceof Error ? err.message : `Failed to reach ${endpoint}.`;
       const suggestion = suggestSolutionForTask(`${clean} ${includeEditorCode ? code : ""}`);
       const top = suggestion?.matchedMemories[0]?.memory;
 
@@ -280,33 +323,40 @@ export function AiTestingPage() {
     }
   };
 
-  const handleConfirmAgentFix = (
+  const handleConfirmAgentFix = async (
     msgId: string,
     fixText: string,
     category: MemoryCategory = "Developer observations"
   ) => {
-    const res = confirmSaveMemory({
-      origin: "AI Testing Agent",
-      title: fixText.slice(0, 68),
-      body: fixText,
-      category,
-      fix: fixText,
-      source: `AI Testing Agent · ${activeProject.name}`,
-      verifiedByPassingRun: false,
-    });
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId
-          ? {
-              ...m,
-              confirmedMemId: res.memory.memId,
-              confirmFeedback: res.duplicate
-                ? `Already saved as ${res.memory.memId}. ${res.backendError}`
-                : `Confirmed locally as ${res.memory.memId} (Unverified). ${res.backendError}`,
-            }
-          : m
-      )
-    );
+    try {
+      const res = await confirmSaveMemory({
+        origin: "AI Testing Agent",
+        title: fixText.slice(0, 68),
+        body: fixText,
+        category,
+        fix: fixText,
+        source: `AI Testing Agent · ${activeProject.name}`,
+        verifiedByPassingRun: false,
+      });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? {
+                ...m,
+                confirmedMemId: res.memory.memId,
+                confirmFeedback: res.duplicate
+                  ? `Already saved to Hindsight as ${res.memory.memId}. ${res.backendError}`
+                  : `Saved to Hindsight as ${res.memory.memId} (unverified). ${res.backendError}`,
+              }
+            : m
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Hindsight retain failed.";
+      setMessages((prev) =>
+        prev.map((m) => m.id === msgId ? { ...m, confirmFeedback: message } : m)
+      );
+    }
   };
 
   const startDiagnosticRun = async () => {
@@ -344,15 +394,6 @@ export function AiTestingPage() {
       controller.abort();
     }, 30000);
 
-    const runType =
-      inputType === "Bug reproduction steps"
-        ? "Bug Repro"
-        : inputType === "Test scenarios"
-        ? "Scenario"
-        : inputType === "Functional requirements"
-        ? "Requirement"
-        : "Source Code";
-
     const localMatch = suggestSolutionForTask(`${testName} ${errorLog} ${code}`)?.matchedMemories[0]
       ?.memory;
 
@@ -363,6 +404,7 @@ export function AiTestingPage() {
         signal: controller.signal,
         body: JSON.stringify({
           testName: testName.trim(),
+          projectId: activeProject.id,
           language,
           target,
           inputType,
@@ -379,39 +421,22 @@ export function AiTestingPage() {
       if (!resp.ok) {
         const msg = data?.error || `Backend returned HTTP ${resp.status}`;
         setApiErrorDetail(
-          `${msg} Neither an isolated backend test runner (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) nor live Groq diagnostics is available. No browser code execution or fabricated pass/fail result was produced.`
+          `${msg} The AI review service is unavailable. No code was executed and no test result was recorded.`
         );
         setExecState("Disconnected");
         return;
       }
 
-      const nextStatus: ExecutionPreviewState = data.status === "Passed" ? "Passed" : "Failed";
-      const aiMatchedNode =
-        memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
-
-      if (aiMatchedNode) {
-        incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
+      if (data.assessment !== "No obvious issue" && data.assessment !== "Potential issue") {
+        throw new Error("The AI response did not contain a valid static-review assessment.");
       }
-
-      const createdRun = addTestRun({
-        name: testName.trim(),
-        type: runType,
-        status: nextStatus === "Passed" ? "Passed" : "Failed",
-        duration: totalSec,
-        issues: nextStatus === "Passed" ? 0 : Math.max(1, Number(data.issuesCount) || 1),
-        summary: data.likelyCause || "Diagnostic complete.",
-        logs: [
-          `> Endpoint: POST /api/ai/diagnose (${totalSec})`,
-          `> Target: ${target} (${language})`,
-          `> File & Line: ${data.fileLine || target}`,
-          `> Likely Cause: ${data.likelyCause || "Completed"}`,
-          `> Note: Automated isolated container runner (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) not yet provided.`,
-        ],
-      });
-
+      const nextStatus: ExecutionPreviewState = data.assessment === "No obvious issue" ? "Analyzed" : "PotentialIssues";
+      const aiMatchedNode = memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
+      if (aiMatchedNode) incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
+      const analysisId = "AI-ANALYSIS-" + Date.now();
       setFinding({
-        testId: createdRun.id,
-        findingTitle: `${createdRun.id} · ${data.findingTitle || testName.trim()}`,
+        testId: analysisId,
+        findingTitle: `${analysisId} · ${data.findingTitle || testName.trim()}`,
         fileLine: data.fileLine || `${target} (active editor)`,
         likelyCause: data.likelyCause || "Diagnostic complete.",
         suggestedFix: data.suggestedFix || DEFAULT_FINDING.suggestedFix,
@@ -425,7 +450,7 @@ export function AiTestingPage() {
       });
 
       setApiErrorDetail(
-        `Diagnosed via existing /api/ai/diagnose endpoint. True container execution requires ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}.`
+        `AI static review completed via /api/ai/diagnose in ${totalSec}. No code was executed and no test run was recorded. Automated execution requires ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}.`
       );
       setExecState(nextStatus);
     } catch (err) {
@@ -434,11 +459,11 @@ export function AiTestingPage() {
         if (abortReasonRef.current === "timeout") {
           setExecState("Timeout");
           setDurationLabel("30.00s");
-          setApiErrorDetail("Backend request exceeded 30.00s timeout and was aborted.");
+          setApiErrorDetail("AI review request exceeded 30.00s and was aborted.");
         } else {
           setExecState("Empty");
           setDurationLabel("—");
-          setApiErrorDetail("Run stopped by developer. Adjust code or target and run again.");
+          setApiErrorDetail("AI review stopped by developer. Adjust code or target and try again.");
         }
         return;
       }
@@ -476,7 +501,7 @@ export function AiTestingPage() {
     setValidationError(null);
     setApiErrorDetail(null);
     setRememberNotice(null);
-    setExecState("Failed");
+    setExecState("PotentialIssues");
     setDurationLabel("2.45s");
   };
 
@@ -508,17 +533,17 @@ export function AiTestingPage() {
     }
     const created = addBug({
       title: testName.trim() || finding.findingTitle,
-      description: finding.likelyCause,
-      severity: "High",
+      description: `AI-suggested finding — not yet confirmed by execution. ${finding.likelyCause}`,
+      severity: "Medium",
       status: "Open",
-      priority: "P1",
+      priority: "P2",
       relatedTest: finding.testId,
       stepsToReproduce: [
         `Inspect ${finding.fileLine}`,
-        errorLog ? `Trigger condition: ${errorLog}` : "Submit target code to backend runner",
+        errorLog ? `Trigger condition: ${errorLog}` : "Run an isolated test for the suspected behavior",
         "Observe defect reported by AI Testing Workspace",
       ],
-      expectedResult: "Single atomic execution without duplicate state mutation.",
+      expectedResult: "Verify the suspected behavior with an isolated test runner; the AI review did not execute code.",
       actualResult: errorLog || finding.likelyCause,
       suggestedFix: finding.suggestedFix,
       linkedMemory: finding.matchedMemoryId !== "NONE" ? finding.matchedMemoryId : undefined,
@@ -526,46 +551,54 @@ export function AiTestingPage() {
     setDraftedBugId(created.id);
   };
 
-  const handleRememberVerifiedFix = () => {
-    if (execState !== "Passed") return;
-    const res = confirmSaveMemory({
-      origin: "AI Testing Diagnostics",
-      title: `Verified: ${testName.trim() || "Stripe webhook SETNX regression check"}`,
-      body: finding.likelyCause,
-      category: "Successful fixes",
-      fix: finding.suggestedFix,
-      source: `${finding.testId} · Verified Rerun`,
-      test: finding.testId,
-      bug: draftedBugId || "QA-104",
-      relevance: "98%",
-      verifiedByPassingRun: true,
-    });
-    setRememberNotice({
-      memId: res.memory.memId,
-      duplicate: res.duplicate,
-      backendError: res.backendError,
-    });
+  const handleSaveFindingToHindsight = async () => {
+    if (execState !== "Analyzed" && execState !== "PotentialIssues") return;
+    try {
+      const res = await confirmSaveMemory({
+        origin: "AI Testing Diagnostics",
+        title: `AI finding: ${testName.trim() || "Code review"}`,
+        body: finding.likelyCause,
+        category: "Developer observations",
+        fix: finding.suggestedFix,
+        source: `${finding.testId} · AI Static Review`,
+        test: finding.testId,
+        bug: draftedBugId || "QA-104",
+        relevance: "98%",
+        verifiedByPassingRun: false,
+      });
+      setRememberNotice({
+        memId: res.memory.memId,
+        duplicate: res.duplicate,
+        backendError: res.backendError,
+      });
+    } catch (error) {
+      setRememberNotice({
+        memId: "NOT-SAVED",
+        duplicate: false,
+        backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.",
+      });
+    }
   };
 
   const statusMeta = (() => {
     switch (execState) {
-      case "Passed":
+      case "Analyzed":
         return {
-          badgeText: "Passed",
+          badgeText: "AI Review Complete",
           badgeClass: "bg-surface border-success text-success",
           icon: CheckCircle2,
           width: "100%",
           barClass: "bg-success",
-          step: "Run passed — ready for developer confirmation",
+          step: "Static AI review completed — actual tests are still required",
         };
-      case "Failed":
+      case "PotentialIssues":
         return {
-          badgeText: "Failed",
-          badgeClass: "bg-surface border-error text-error",
-          icon: XCircle,
+          badgeText: "Potential Issue",
+          badgeClass: "bg-surface border-warning text-warning",
+          icon: AlertTriangle,
           width: "100%",
-          barClass: "bg-error",
-          step: "Failure detected — inspect file/line reference and suggested fix",
+          barClass: "bg-warning",
+          step: "AI review identified a possible issue — verify with actual tests",
         };
       case "Running":
         return {
@@ -574,16 +607,16 @@ export function AiTestingPage() {
           icon: RefreshCw,
           width: "55%",
           barClass: "bg-running",
-          step: "Submitting to existing backend diagnostic endpoint...",
+          step: "Submitting code for AI static review...",
         };
       case "Empty":
         return {
-          badgeText: apiErrorDetail ? "Stopped" : "Empty",
+          badgeText: apiErrorDetail ? "Stopped" : "Not reviewed",
           badgeClass: "bg-surface-secondary border-outline text-text-secondary",
           icon: Clock,
           width: "0%",
           barClass: "bg-secondary",
-          step: apiErrorDetail ? "Run stopped by developer" : "No test run started yet",
+          step: apiErrorDetail ? "AI review stopped" : "No AI review requested yet",
         };
       case "InvalidInput":
         return {
@@ -610,7 +643,7 @@ export function AiTestingPage() {
           icon: Unplug,
           width: "100%",
           barClass: "bg-warning",
-          step: "Backend runner or AI service unavailable — no fake execution run",
+          step: "AI review service unavailable — no test run was created",
         };
     }
   })();
@@ -618,16 +651,16 @@ export function AiTestingPage() {
   const noticeContent = (() => {
     if (execState === "Running") {
       return {
-        title: "Running backend diagnostics...",
-        desc: "Calling POST /api/ai/diagnose (30s timeout). Submitted code is never executed in the browser. Click Stop Run to cancel.",
+        title: "Running AI code review...",
+        desc: "Calling POST /api/ai/diagnose (30s timeout). This is static AI review only; submitted code is not executed. Click Stop Review to cancel.",
       };
     }
     if (execState === "Empty") {
       return {
-        title: apiErrorDetail ? "Run Stopped" : "No Test Run Yet",
+        title: apiErrorDetail ? "AI Review Stopped" : "No AI Review Yet",
         desc:
           apiErrorDetail ||
-          "Paste code, select language and test target, optionally add an error log, and click Run tests and diagnose.",
+          "Paste code, select language and test target, optionally add an error log, and click Run AI Review.",
       };
     }
     if (execState === "InvalidInput") {
@@ -635,23 +668,23 @@ export function AiTestingPage() {
         title: "Invalid Input",
         desc:
           validationError ||
-          "Please provide both a Test Name and non-empty code or scenario before running tests.",
+          "Please provide both a Test Name and non-empty code or scenario before requesting AI review.",
       };
     }
     if (execState === "Timeout") {
       return {
-        title: "Backend Timeout (30.00s)",
+        title: "AI Review Timeout (30.00s)",
         desc:
           apiErrorDetail ||
-          "Execution did not finish within the 30s timeout window. Narrow the test target and retry.",
+          "AI review did not finish within the 30s timeout window. Narrow the target and retry.",
       };
     }
     if (execState === "Disconnected") {
       return {
-        title: "Backend Runner / Diagnostics Unavailable",
+        title: "AI Review Service Unavailable",
         desc:
           apiErrorDetail ||
-          "No isolated backend test runner endpoint exists yet and GROQ_API_KEY is unset. Review missing backend endpoints below.",
+          "The AI review endpoint is unavailable. No code was executed; the isolated test runner is not implemented yet.",
       };
     }
     return null;
@@ -684,7 +717,7 @@ export function AiTestingPage() {
             </span>
           </div>
           <p className="font-body text-body-md text-text-secondary">
-            Submit code for backend failure diagnostics, inspect file/line references and suggested fixes, and confirm verified fixes into {activeProject.name} Hindsight memory.
+            Submit code for AI static review, inspect potential issues and suggested fixes, and save unverified observations to {activeProject.name} Hindsight memory.
           </p>
         </div>
       </section>
@@ -1014,18 +1047,18 @@ export function AiTestingPage() {
             >
               <Play className="w-4 h-4" aria-hidden="true" />
               <span className="font-label text-label-lg">
-                {execState === "Running" ? "Running..." : "Run tests and diagnose"}
+                {execState === "Running" ? "Reviewing..." : "Run AI Review"}
               </span>
             </button>
           </div>
         </section>
 
-        {/* Right Column: Execution Progress & Test Result Panel */}
+        {/* Right Column: AI Review & Findings */}
         <section className="xl:col-span-5 flex flex-col gap-gutter-lg">
-          {/* Execution Progress Card */}
+          {/* AI Review Status */}
           <article className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between gap-gutter-sm">
-              <h3 className="font-title text-title-lg text-on-surface">Execution Status</h3>
+              <h3 className="font-title text-title-lg text-on-surface">AI Review Status</h3>
               <div className="flex items-center gap-gutter-xs">
                 {execState === "Running" && (
                   <button
@@ -1034,7 +1067,7 @@ export function AiTestingPage() {
                     className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded bg-surface border border-error text-error hover:bg-surface-elevated transition-colors duration-state-change"
                   >
                     <Square className="w-3 h-3" aria-hidden="true" />
-                    <span className="font-label text-label-sm">Stop Run</span>
+                    <span className="font-label text-label-sm">Stop Review</span>
                   </button>
                 )}
                 <span
@@ -1093,9 +1126,9 @@ export function AiTestingPage() {
                       setApiErrorDetail(null);
                       setExecState(st.id);
                       setDurationLabel(
-                        st.id === "Passed"
+                        st.id === "Analyzed"
                           ? "1.84s"
-                          : st.id === "Failed"
+                          : st.id === "PotentialIssues"
                           ? "2.45s"
                           : st.id === "Running"
                           ? "0.4s"
@@ -1117,15 +1150,15 @@ export function AiTestingPage() {
             </div>
           </article>
 
-          {/* Test Result Panel */}
+          {/* AI Review Findings */}
           <article className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between pb-gutter-sm border-b border-outline">
               <div>
                 <h3 className="font-title text-title-lg text-on-surface">
-                  Test Findings &amp; Suggested Fix
+                  AI Review Findings &amp; Suggested Fix
                 </h3>
                 <p className="font-body text-body-sm text-text-secondary">
-                  File/line failure context, unverified suggestion vs verified fix status, and Hindsight metadata
+                  AI static-review findings, unverified suggestions, and Hindsight metadata
                 </p>
               </div>
             </header>
@@ -1141,9 +1174,7 @@ export function AiTestingPage() {
                 {execState === "Disconnected" && (
                   <div className="p-gutter-sm rounded bg-surface border border-outline font-mono text-mono-sm text-text-secondary flex flex-col gap-1">
                     <span className="text-secondary">Missing Backend Contracts:</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.hindsightSave.endpoint}</span>
-                    <span>• {MISSING_BACKEND_CAPABILITIES.authIsolation.endpoint}</span>
+                    <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} (automated execution only)</span>
                   </div>
                 )}
               </div>
@@ -1161,13 +1192,13 @@ export function AiTestingPage() {
                     <span className="font-title text-title-md text-on-surface">{finding.findingTitle}</span>
                     <span
                       className={`px-gutter-sm py-0.5 rounded-full bg-surface border shrink-0 ${
-                        execState === "Passed"
+                        execState === "Analyzed"
                           ? "border-success text-success"
-                          : "border-error text-error"
+                          : "border-warning text-warning"
                       }`}
                     >
                       <span className="font-label text-label-md">
-                        {execState === "Passed" ? "Passed" : "Failed"}
+                        {execState === "Analyzed" ? "AI Review Complete" : "Potential Issue"}
                       </span>
                     </span>
                   </div>
@@ -1178,17 +1209,17 @@ export function AiTestingPage() {
                   <div className="flex flex-wrap items-center justify-between gap-gutter-xs pt-gutter-xs border-t border-outline">
                     <span
                       className={`inline-flex items-center gap-1 font-mono text-mono-sm ${
-                        execState === "Passed" ? "text-success" : "text-warning"
+                        execState === "Analyzed" ? "text-success" : "text-warning"
                       }`}
                     >
-                      {execState === "Passed" ? (
+                      {execState === "Analyzed" ? (
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       ) : (
                         <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       <span>
-                        {execState === "Passed"
-                          ? "Verified by Passed Test Run"
+                        {execState === "Analyzed"
+                          ? "AI review only — not execution verified"
                           : "Suggested Fix Unverified (rerun pass required)"}
                       </span>
                     </span>
@@ -1209,8 +1240,8 @@ export function AiTestingPage() {
                 <div className="p-gutter-md rounded bg-surface-elevated border border-secondary flex flex-col gap-gutter-sm">
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <span className="font-label text-label-md text-on-surface">
-                      {execState === "Passed"
-                        ? "Verified Fix"
+                      {execState === "Analyzed"
+                        ? "Suggested Fix (Unverified)"
                         : "Suggested Fix (Unverified)"}
                     </span>
                     <div className="flex items-center gap-gutter-xs">
@@ -1246,7 +1277,7 @@ export function AiTestingPage() {
                       className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span className="font-label text-label-md">Rerun Tests</span>
+                      <span className="font-label text-label-md">Run AI Review</span>
                     </button>
                   </div>
                 </div>
@@ -1285,40 +1316,38 @@ export function AiTestingPage() {
                   </span>
                 </div>
 
-                {/* Confirm & Save Verified Fix */}
+                {/* Save AI Finding to Hindsight */}
                 <div className="p-gutter-sm rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
                       <span className="font-label text-label-md text-on-surface">
-                        Confirm &amp; Save Verified Fix to Hindsight
+                        Save AI Finding to Hindsight
                       </span>
                       <span className="font-body text-body-sm text-text-secondary">
-                        {execState === "Passed"
-                          ? "Passed run confirmed. Click to confirm saving this verified fix."
-                          : "Blocked: a fix cannot be marked verified until a test run passes."}
+                        This AI finding is unverified and will be retained as a developer observation.
                       </span>
                     </div>
                     <button
                       type="button"
-                      disabled={execState !== "Passed"}
-                      onClick={handleRememberVerifiedFix}
+                      disabled={execState !== "Analyzed" && execState !== "PotentialIssues"}
+                      onClick={handleSaveFindingToHindsight}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        execState === "Passed"
+                        execState === "Analyzed" || execState === "PotentialIssues"
                           ? "bg-primary text-on-primary hover:opacity-90"
                           : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
                       }`}
                     >
                       <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span className="font-label text-label-md">
-                        {rememberNotice ? `Confirmed (${rememberNotice.memId})` : "Confirm Verified Fix"}
+                        {rememberNotice ? `Saved (${rememberNotice.memId})` : "Save AI Finding"}
                       </span>
                     </button>
                   </div>
                   {rememberNotice && (
                     <p role="status" className="font-mono text-mono-sm text-warning">
                       {rememberNotice.duplicate
-                        ? `Duplicate skipped (${rememberNotice.memId}). `
-                        : `Confirmed locally (${rememberNotice.memId}). `}
+                        ? `Duplicate retained in Hindsight (${rememberNotice.memId}). `
+                        : `Saved to Hindsight (${rememberNotice.memId}). `}
                       {rememberNotice.backendError}
                     </p>
                   )}

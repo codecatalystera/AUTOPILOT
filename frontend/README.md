@@ -12,7 +12,7 @@ AI-assisted software quality workspace with a Groq-powered QA assistant, test ge
 
 ## Local setup
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 22.5 or newer (the frontend uses the built-in `node:sqlite` module).
 2. Run `npm install`.
 3. Copy `.env.example` to `.env` and configure `GROQ_API_KEY`, `AUTH_SESSION_SECRET`, and the required authentication/admin settings. Never commit `.env`.
 4. Run `npm run dev`. The application listens on port 3000 by default.
@@ -25,8 +25,9 @@ The Express server exposes `/api/ai/agent`, `/api/ai/diagnose`, `/api/ai/generat
 ## Important integration boundaries
 
 - AI-generated findings are hypotheses for developer review, not proof of defects in a running application.
+- AI code review and generated test cases do not execute the submitted application. The isolated test runner endpoint is not implemented yet.
 - Submitted source code is analyzed as text; this project does not execute untrusted code in a sandbox.
-- The current memory center contains workspace-local functionality and telemetry. Do not represent telemetry events as confirmed external Hindsight Retain/Recall operations until the Hindsight API adapter is configured and verified end-to-end.
+- Hindsight Retain, Recall, and Reflect use authenticated server-to-server workspace routes. Confirmed memories are retained remotely first; the browser copy is only a local mirror. AI assistant, test generation, diagnosis, and root-cause requests include scoped remote recall when Hindsight is configured.
 - Configure HTTPS, a strong unique `AUTH_SESSION_SECRET`, a strong `ADMIN_TEAM_CODE`, `ADMIN_TEAM_COLOR_ANSWER`, TOTP, OAuth callback URLs, and persistent database storage before public deployment.
 
 Email/password registrations require a configured Resend provider (`RESEND_API_KEY` and `EMAIL_FROM`) so verification links can be delivered. Google OAuth can be used when the provider confirms the user's email address.
@@ -34,6 +35,7 @@ Email/password registrations require a configured Resend provider (`RESEND_API_K
 ## Environment variables
 
 See `.env.example` for Groq, Hindsight, OAuth, email, and administrator settings.
+
 
 ## Persistent storage on Render
 

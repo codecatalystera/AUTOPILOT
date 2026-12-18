@@ -73,15 +73,16 @@ function CoverageTooltip({
 }
 
 export function AnalyticsPage() {
-  const { bugs, testRuns, memories, confirmedTasks, navigate } = useWorkspace();
+  const { bugs, testRuns, memories, confirmedTasks, navigate, currentUser, activeProject } = useWorkspace();
   const [emptyPreview, setEmptyPreview] = useState(false);
   const [coverageView, setCoverageView] = useState<"coverage" | "executions">("coverage");
+  const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
 
   const liveSuccessRate = useMemo(() => {
-    const passed = 127 + testRuns.filter((r) => r.status === "Passed").length;
-    const failed = 18 + testRuns.filter((r) => r.status === "Failed").length;
+    const passed = (isDemoWorkspace ? 127 : 0) + testRuns.filter((r) => r.status === "Passed").length;
+    const failed = (isDemoWorkspace ? 18 : 0) + testRuns.filter((r) => r.status === "Failed").length;
     return ((passed / Math.max(1, passed + failed)) * 100).toFixed(1);
-  }, [testRuns]);
+  }, [testRuns, isDemoWorkspace]);
 
   const coverageBreakdown = useMemo<CoverageDatum[]>(() => {
     const unitRuns = testRuns.filter((r) => r.type === "Source Code");
@@ -99,13 +100,13 @@ export function AnalyticsPage() {
     ): CoverageDatum => {
       const livePassed = runs.filter((r) => r.status === "Passed").length;
       const liveFailed = runs.filter((r) => r.status === "Failed").length;
-      const passed = basePassed + livePassed;
-      const failed = baseFailed + liveFailed;
+      const passed = (isDemoWorkspace ? basePassed : 0) + livePassed;
+      const failed = (isDemoWorkspace ? baseFailed : 0) + liveFailed;
       const total = passed + failed;
       const passRatePct = Number(((passed / Math.max(1, total)) * 100).toFixed(1));
-      const coveragePct = Number(
-        Math.min(99, baseCoverage + Math.min(8, livePassed * 1.4 - liveFailed * 0.6)).toFixed(1)
-      );
+      const coveragePct = isDemoWorkspace
+        ? Number(Math.min(99, baseCoverage + Math.min(8, livePassed * 1.4 - liveFailed * 0.6)).toFixed(1))
+        : 0;
       return {
         tier,
         coveragePct,
@@ -114,7 +115,9 @@ export function AnalyticsPage() {
         failed,
         total,
         targetPct,
-        scopeNote,
+        scopeNote: isDemoWorkspace
+          ? scopeNote
+          : "Coverage instrumentation is not connected; no measured coverage percentage is available.",
       };
     };
 
@@ -123,18 +126,19 @@ export function AnalyticsPage() {
       computeTier("Integration", integrationRuns, 38, 8, 76.2, 85, "Bug repros, webhooks & Hindsight scenarios"),
       computeTier("E2E", e2eRuns, 21, 5, 69.5, 80, "Requirements & generated multi-step suites"),
     ];
-  }, [testRuns]);
+  }, [testRuns, isDemoWorkspace]);
 
   const overallCoveragePct = useMemo(() => {
+    if (!isDemoWorkspace) return "N/A";
     const weighted =
       coverageBreakdown[0].coveragePct * 0.45 +
       coverageBreakdown[1].coveragePct * 0.35 +
       coverageBreakdown[2].coveragePct * 0.2;
     return weighted.toFixed(1);
-  }, [coverageBreakdown]);
+  }, [coverageBreakdown, isDemoWorkspace]);
 
   const severityBreakdown = useMemo(() => {
-    const base = { Critical: 5, High: 9, Medium: 11, Low: 5 };
+    const base = isDemoWorkspace ? { Critical: 5, High: 9, Medium: 11, Low: 5 } : { Critical: 0, High: 0, Medium: 0, Low: 0 };
     bugs.forEach((b) => {
       base[b.severity] = (base[b.severity] || 0) + 1;
     });
@@ -149,7 +153,7 @@ export function AnalyticsPage() {
         { label: "Low", count: base.Low, pct: pct(base.Low), barClass: "bg-primary", textClass: "text-text-secondary", dotClass: "" },
       ],
     };
-  }, [bugs]);
+  }, [bugs, isDemoWorkspace]);
 
   const verifiedFixesCount = useMemo(
     () => memories.filter((m) => m.category === "Successful fixes").length,
@@ -183,6 +187,12 @@ export function AnalyticsPage() {
         </button>
       </section>
 
+      {isDemoWorkspace && !emptyPreview && (
+        <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">
+          Demo telemetry: example execution and coverage figures are shown for demonstration only, not as measured results from your application.
+        </div>
+      )}
+
       {emptyPreview ? (
         <section className="bg-surface-card border border-outline rounded-md p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
           <div className="w-12 h-12 rounded-full bg-surface-elevated border border-outline flex items-center justify-center">
@@ -212,11 +222,11 @@ export function AnalyticsPage() {
                     Test Coverage Breakdown (Unit · Integration · E2E)
                   </h3>
                   <span className="font-mono text-mono-sm text-success tabular-nums">
-                    {overallCoveragePct}% weighted coverage
+                    {overallCoveragePct === "N/A" ? "Not measured" : overallCoveragePct + "% weighted coverage"}
                   </span>
                 </div>
                 <p className="font-body text-body-sm text-text-secondary">
-                  Live coverage percentages, target benchmarks, and pass/fail counts updated dynamically as test suites run.
+                  {isDemoWorkspace ? "Illustrative demo telemetry; these are not measured test executions or code coverage." : "Pass/fail counts come from recorded runs. Code coverage is unavailable until an instrumented test runner reports it."}
                 </p>
               </div>
 

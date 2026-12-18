@@ -268,6 +268,69 @@ async function startServer() {
   );
   registerAdminRoutes(app, () => wsClients.size);
 
+  const recallWorkspaceMemories = async (
+    req: express.Request,
+    query: string
+  ): Promise<Array<{ memId: string; title: string; body: string; fix?: string; source?: string; category?: string; verified?: boolean }>> => {
+    const auth = getAuthFromRequest(req);
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+    const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
+    const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
+    if (!auth || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId) || !backendUrl || !internalKey || !query.trim()) {
+      return [];
+    }
+    try {
+      const response = await fetch(`${backendUrl}/api/memory/workspace/recall`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-autopilot-internal-key": internalKey,
+        },
+        body: JSON.stringify({
+          userId: auth.user.id,
+          projectId,
+          query: query.trim().slice(0, 1200),
+          limit: 5,
+        }),
+      });
+      if (!response.ok) return [];
+      const payload = await response.json().catch(() => ({}));
+      const raw = Array.isArray(payload?.memories) ? payload.memories : [];
+      return raw.slice(0, 5).map((value: unknown, index: number) => {
+        const item = value && typeof value === "object" ? value as Record<string, unknown> : {};
+        const metadata = item.metadata && typeof item.metadata === "object"
+          ? item.metadata as Record<string, unknown>
+          : {};
+        const body = String(item.text || item.content || item.memory || JSON.stringify(value));
+        return {
+          memId: String(metadata.memId || item.id || item.memory_id || `HINDSIGHT-${index + 1}`),
+          title: String(metadata.title || body.slice(0, 96) || "Hindsight memory"),
+          body,
+          fix: typeof metadata.fix === "string" ? metadata.fix : undefined,
+          source: typeof metadata.source === "string" ? metadata.source : "Hindsight workspace",
+          category: typeof metadata.category === "string" ? metadata.category : "Developer observations",
+          verified: metadata.verified === true,
+        };
+      }).filter((memory: { body: string }) => Boolean(memory.body.trim()));
+    } catch (error) {
+      console.error("AI Hindsight recall failed:", error);
+      return [];
+    }
+  };
+
+  const mergeMemoryContext = (
+    remote: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }>,
+    local: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }> | undefined
+  ) => {
+    const seen = new Set<string>();
+    return [...remote, ...(local || [])].filter((memory) => {
+      const key = `${memory.memId}:${memory.title.trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return Boolean(memory.body.trim());
+    }).slice(0, 5);
+  };
+
   app.post("/api/ai/agent", requireAuth, (req, res, next) => {
     if (!checkRateLimit(req, "/api/ai/agent", 30)) {
       return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
@@ -306,8 +369,9 @@ async function startServer() {
         return res.status(400).json({ error: "Prompt is required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
+      const remoteMemories = await recallWorkspaceMemories(req, prompt.trim());
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
         .map((m) => `- ${m.memId} (${m.source || "Workspace"}): ${m.title}. ${m.body} Fix: ${m.fix || "N/A"}`)
         .join("\n");
 
@@ -367,7 +431,12 @@ async function startServer() {
       });
 
       const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-      return res.json(parsed);
+      const modelRecalledIds = Array.isArray(parsed.recalledIds) ? parsed.recalledIds : [];
+      const remoteRecalledIds = remoteMemories.map((memory) => memory.memId);
+      return res.json({
+        ...parsed,
+        recalledIds: [...new Set([...remoteRecalledIds, ...modelRecalledIds])],
+      });
     } catch (err) {
       return handleGroqError(res, err, {
         userId: auth?.user.id,
@@ -420,9 +489,13 @@ async function startServer() {
         return res.status(400).json({ error: "Test Name and code/scenario are required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
-        .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Sample"}) — ${m.body}`)
+      const remoteMemories = await recallWorkspaceMemories(
+        req,
+        `${testName || ""} ${errorLog || ""} ${code || ""}`
+      );
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
+        .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Hindsight"}) — ${m.body}`)
         .join("\n");
 
       const prompt = [
@@ -433,7 +506,7 @@ async function startServer() {
         errorLog ? `Error Log / Stack Trace:\n${errorLog}` : "Error Log: None provided",
         `Code / Scenario:\n\`\`\`\n${code.slice(0, 6000)}\n\`\`\``,
         memoryContext ? `Hindsight Memories:\n${memoryContext}` : "",
-        `Evaluate whether the submitted code/scenario currently passes or has a defect/race condition/edge-case bug (especially if an error log or unsafe pattern exists, or if a fix like Redis SETNX/mutex/validation is already applied). Return structured test findings and a concrete one-to-three line code fix.`,
+        `Perform a static QA review of the submitted code/scenario. Identify potential defects, race conditions, and edge-case risks. Do not state that tests passed or failed and do not claim execution. Return an assessment of either No obvious issue or Potential issue, with a concise finding and a concrete one-to-three line code fix.`,
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -441,7 +514,7 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are a senior QA & reliability engineer. Analyze code, error traces, and scenarios accurately. If the code clearly fixes the error (e.g., uses an atomic lock, proper validation, or has no error log and clean logic), report status 'Passed'; otherwise report 'Failed' with the exact file/line, likely root cause, and a concise code fix.",
+          "You are a senior QA & reliability engineer. Analyze code, error traces, and scenarios accurately. Do not claim that tests passed or failed and do not claim that code was executed. Assess only whether this static review identified a potential issue. Return assessment 'No obvious issue' when none is apparent, or 'Potential issue' when a risk or defect is identified, with the exact file/line, likely root cause, and a concise code fix.",
         input: prompt,
         store: false,
         response_format: {
@@ -450,7 +523,7 @@ async function startServer() {
           schema: {
             type: "object",
             properties: {
-              status: { type: "string", enum: ["Passed", "Failed"] },
+              assessment: { type: "string", enum: ["No obvious issue", "Potential issue"] },
               testId: { type: "string" },
               findingTitle: { type: "string" },
               fileLine: { type: "string" },
@@ -461,7 +534,7 @@ async function startServer() {
               issuesCount: { type: "integer" },
             },
             required: [
-              "status",
+              "assessment",
               "testId",
               "findingTitle",
               "fileLine",
@@ -536,8 +609,9 @@ async function startServer() {
         return res.status(400).json({ error: "Input content is required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
+      const remoteMemories = await recallWorkspaceMemories(req, content);
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title}. ${m.body}${m.fix ? ` Fix: ${m.fix}` : ""}`)
         .join("\n");
 
@@ -640,11 +714,23 @@ async function startServer() {
         relatedTest?: string;
       };
 
+      const remoteMemories = await recallWorkspaceMemories(
+        req,
+        `${bugId || ""} ${title || ""} ${description || ""} ${relatedTest || ""}`
+      );
+      const memoryContext = remoteMemories
+        .map((memory) => `- ${memory.memId}: ${memory.title}. ${memory.body} Fix: ${memory.fix || "N/A"}`)
+        .join("\n");
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are a root cause analysis specialist. Explain why the defect occurred, produce a 3-step probable cause chain, and specify exact files/mechanisms to investigate.",
-        input: `Bug: ${bugId || "QA-104"} - ${title || "Defect"}\nRelated Test: ${relatedTest || "TEST-209"}\nDetails: ${description || "Failure under concurrent execution."}`,
+          "You are a root cause analysis specialist. Explain why the defect occurred, produce a 3-step probable cause chain, and specify exact files/mechanisms to investigate. Use relevant scoped Hindsight memories as supporting context, not as proof.",
+        input: [
+          `Bug: ${bugId || "QA-104"} - ${title || "Defect"}`,
+          `Related Test: ${relatedTest || "TEST-209"}`,
+          `Details: ${description || "Failure under concurrent execution."}`,
+          memoryContext ? `Scoped Hindsight memories:\n${memoryContext}` : "",
+        ].filter(Boolean).join("\n"),
         store: false,
         response_format: {
           type: "text",

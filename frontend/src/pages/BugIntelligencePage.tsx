@@ -51,7 +51,8 @@ const PRELOADED_RCA: Record<string, RcaReport> = {
 };
 
 export function BugIntelligencePage() {
-  const { bugs, memories, updateBug, addMemoryOp, incrementRetrieval, navigate } = useWorkspace();
+  const { bugs, memories, updateBug, addMemoryOp, incrementRetrieval, navigate, activeProject, currentUser } = useWorkspace();
+  const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
   const [selectedId, setSelectedId] = useState("QA-104");
   const [rca, setRca] = useState<RcaReport>(PRELOADED_RCA["QA-104"]);
   const [analyzing, setAnalyzing] = useState(false);
@@ -110,6 +111,7 @@ export function BugIntelligencePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bugId: selectedId,
+          projectId: activeProject.id,
           title: active?.title,
           description: active?.description,
           relatedTest: active?.relatedTest,
@@ -182,6 +184,8 @@ export function BugIntelligencePage() {
 
   return (
     <ShellLayout breadcrumbLabel="Bug Intelligence" searchPlaceholder="Search bugs, root causes, or fixes...">
+      {isDemoWorkspace && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Demo RCA examples are included in this workspace. AI root-cause analysis produces hypotheses, not confirmed causes or executed tests.</div>}
+
       {/* Header */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
