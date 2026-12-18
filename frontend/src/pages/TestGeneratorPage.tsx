@@ -84,6 +84,7 @@ export function TestGeneratorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sourceType: activeTab,
+          projectId: activeProject.id,
           content: prompt.trim(),
           memories: memories.slice(0, 5),
         }),
