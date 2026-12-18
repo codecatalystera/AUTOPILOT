@@ -421,7 +421,7 @@ export function AiTestingPage() {
       if (!resp.ok) {
         const msg = data?.error || `Backend returned HTTP ${resp.status}`;
         setApiErrorDetail(
-          `${msg} Neither an isolated backend test runner (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) nor live Groq diagnostics is available. No browser code execution or fabricated pass/fail result was produced.`
+          `${msg} The AI review service is unavailable. No code was executed and no test result was recorded.`
         );
         setExecState("Disconnected");
         return;
@@ -1047,7 +1047,7 @@ export function AiTestingPage() {
             >
               <Play className="w-4 h-4" aria-hidden="true" />
               <span className="font-label text-label-lg">
-                {execState === "Running" ? "Running..." : "Run tests and diagnose"}
+                {execState === "Running" ? "Reviewing..." : "Run AI Review"}
               </span>
             </button>
           </div>
