@@ -177,6 +177,28 @@ async function main(): Promise<void> {
           }
         }
 
+        // Verify the singleton authentication secrets, not only its row count.
+        const migratedAuthState = await client.query<{
+          team_code_salt: string;
+          team_code_hash: string;
+          team_code_updated_at: string;
+          totp_secret: string;
+        }>(
+          `SELECT team_code_salt, team_code_hash, team_code_updated_at, totp_secret
+           FROM public.system_auth_state WHERE singleton_key = 'primary'`
+        );
+        const migratedAuth = migratedAuthState.rows[0];
+        if (
+          !migratedAuth ||
+          migratedAuth.team_code_salt !== authState.teamCodeSalt ||
+          migratedAuth.team_code_hash !== authState.teamCodeHash ||
+          new Date(migratedAuth.team_code_updated_at).toISOString() !==
+            new Date(authState.teamCodeUpdatedAt).toISOString() ||
+          migratedAuth.totp_secret !== authState.totpSecret
+        ) {
+          throw new Error("Post-migration authentication-state verification failed.");
+        }
+
         await client.query("COMMIT");
         console.log("SQLite to PostgreSQL migration completed.");
         console.table(counts);
