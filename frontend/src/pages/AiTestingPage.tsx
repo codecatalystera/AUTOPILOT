@@ -360,6 +360,7 @@ export function AiTestingPage() {
         signal: controller.signal,
         body: JSON.stringify({
           testName: testName.trim(),
+          projectId: activeProject.id,
           language,
           target,
           inputType,
