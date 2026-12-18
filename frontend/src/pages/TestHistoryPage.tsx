@@ -5,7 +5,7 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import { TestRun } from "../types";
 
 export function TestHistoryPage() {
-  const { testRuns, updateTestRun, globalSearch, navigate } = useWorkspace();
+  const { testRuns, globalSearch, navigate } = useWorkspace();
   const [emptyPreview, setEmptyPreview] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
@@ -301,23 +301,9 @@ export function TestHistoryPage() {
                   </button>
                 )}
                 {selectedRun.status === "Running" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateTestRun(selectedRun.id, {
-                        status: "Passed",
-                        duration: "1.34s",
-                        issues: 0,
-                        logs: [
-                          ...(selectedRun.logs || []),
-                          "> PASS: Hindsight recall evaluation verified cleanly (1.34s)",
-                        ],
-                      })
-                    }
-                    className="px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-success text-success hover:opacity-90 font-label text-label-md"
-                  >
-                    Complete Evaluation (Pass)
-                  </button>
+                  <span role="note" className="font-body text-body-sm text-warning">
+                    Execution is not available yet. This record cannot be marked passed until a real backend test runner reports a result.
+                  </span>
                 )}
               </div>
               <button
