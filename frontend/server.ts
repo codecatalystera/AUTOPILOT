@@ -1,6 +1,5 @@
 import "dotenv/config";
 import http from "node:http";
-import { isIP } from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,7 +166,7 @@ async function startServer() {
     configuredOrigins: process.env["WS_ALLOWED_ORIGINS"],
     isProduction,
   });
-  const wsAttemptLimiter = createFixedWindowRateLimiter(30, 5 * 60_000, 10_000);
+  const wsAttemptLimiter = createFixedWindowRateLimiter(300, 5 * 60_000, 10_000);
 
   const rejectUpgrade = (socket: import("node:stream").Duplex, status: number, message: string) => {
     if (socket.destroyed) return;
@@ -336,15 +335,9 @@ async function startServer() {
       return;
     }
 
-    // The reverse proxy appends the real client address to X-Forwarded-For.
-    // Use the right-most valid address; fall back to the transport peer.
-    const forwardedFor = request.headers["x-forwarded-for"];
-    const forwardedCandidate = typeof forwardedFor === "string"
-      ? forwardedFor.split(",").map((value) => value.trim()).at(-1)
-      : undefined;
-    const ipAddress = forwardedCandidate && isIP(forwardedCandidate)
-      ? forwardedCandidate
-      : request.socket.remoteAddress || "unknown";
+    // Use the transport peer for abuse accounting. Do not trust arbitrary
+    // X-Forwarded-For values supplied by clients to evade the limiter.
+    const ipAddress = request.socket.remoteAddress || "unknown";
     // Rate-limit before database-backed session lookup to reduce handshake abuse.
     if (!wsAttemptLimiter.allow(ipAddress)) {
       rejectUpgrade(socket, 429, "Too many WebSocket connection attempts");
@@ -365,7 +358,7 @@ async function startServer() {
 
     const maxTotal = Number(process.env["WS_MAX_CONNECTIONS"]) || 250;
     const maxPerUser = Number(process.env["WS_MAX_CONNECTIONS_PER_USER"]) || 4;
-    const maxPerIp = Number(process.env["WS_MAX_CONNECTIONS_PER_IP"]) || 50;
+    const maxPerIp = Number(process.env["WS_MAX_CONNECTIONS_PER_IP"]) || 250;
     if (
       wsClients.size >= maxTotal ||
       countConnections((entry) => entry.auth.user.id === auth.user.id) >= maxPerUser ||
