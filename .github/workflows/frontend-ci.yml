@@ -10,9 +10,14 @@ on:
       - "frontend/**"
       - ".github/workflows/frontend-ci.yml"
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: frontend
@@ -25,6 +30,8 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install
+      - name: WebSocket security tests
+        run: npm run test:security
       - name: Type-check
         run: npm run lint
       - name: Build production frontend
