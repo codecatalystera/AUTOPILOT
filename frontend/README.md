@@ -29,6 +29,8 @@ The Express server exposes `/api/ai/agent`, `/api/ai/diagnose`, `/api/ai/generat
 - The current memory center contains workspace-local functionality and telemetry. Do not represent telemetry events as confirmed external Hindsight Retain/Recall operations until the Hindsight API adapter is configured and verified end-to-end.
 - Configure HTTPS, a strong unique `AUTH_SESSION_SECRET`, a strong `ADMIN_TEAM_CODE`, `ADMIN_TEAM_COLOR_ANSWER`, TOTP, OAuth callback URLs, and persistent database storage before public deployment.
 
+Email/password registrations require a configured Resend provider (`RESEND_API_KEY` and `EMAIL_FROM`) so verification links can be delivered. Google OAuth can be used when the provider confirms the user's email address.
+
 ## Environment variables
 
 See `.env.example` for Groq, Hindsight, OAuth, email, and administrator settings.
