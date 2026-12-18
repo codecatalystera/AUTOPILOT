@@ -103,6 +103,7 @@ async function main(): Promise<void> {
     connectionString: databaseUrl,
     max: 1,
     connectionTimeoutMillis: 10_000,
+    ssl: { rejectUnauthorized: true },
     application_name: "autopilot-sqlite-migration",
   });
 
@@ -121,8 +122,17 @@ async function main(): Promise<void> {
 
     const client = await pool.connect();
     try {
-      // A non-empty destination is never overwritten or merged implicitly.
-      for (const table of TABLES) {
+      await client.query("BEGIN");
+      try {
+        // Prevent concurrent writes while checking and populating the empty destination.
+        const lockTargets = [
+          ...TABLES.map((table) => `public.${quoteIdentifier(table)}`),
+          "public.system_auth_state",
+        ];
+        await client.query(`LOCK TABLE ${lockTargets.join(", ")} IN ACCESS EXCLUSIVE MODE`);
+
+        // A non-empty destination is never overwritten or merged implicitly.
+        for (const table of TABLES) {
         const result = await client.query<{ count: string }>(
           `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
         );
@@ -141,8 +151,6 @@ async function main(): Promise<void> {
         );
       }
 
-      await client.query("BEGIN");
-      try {
         const counts: Record<string, number> = {};
         for (const table of TABLES) {
           counts[table] = await insertRows(client, table, sourceRows.get(table) || []);
