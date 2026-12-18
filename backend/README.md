@@ -17,6 +17,7 @@ Set your provider credentials in the local `.env` file. Never commit that file o
 | Variable | Purpose |
 | --- | --- |
 | `PORT` | HTTP port (default: `5000`) |
+| `AUTOPILOT_INTERNAL_API_KEY` | Shared server-to-server secret required by every AI and Hindsight route; configure the same value on the frontend service |
 | `NODE_ENV` | Set to `production` in production |
 | `GROQ_API_KEY` | Groq inference API key |
 | `GROQ_MODEL` | Groq model (default: `openai/gpt-oss-120b`) |
