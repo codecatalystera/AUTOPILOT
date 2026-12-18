@@ -182,9 +182,8 @@ export function MemoryCenterPage() {
     setRetainValidationError(null);
     const source = "Memory Center · " + activeProject.name;
     try {
-      await hindsightRequest("retain", { projectId: activeProject.id, title: retainTitle.trim(), body: retainBody.trim(), fix: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, source, verified: verifiedByPassingRun });
-      const res = confirmSaveMemory({ origin: "Memory Center", title: retainTitle.trim(), body: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, fix: retainBody.trim(), source, verifiedByPassingRun });
-      setRetainNotice({ memId: res.memory.memId, duplicate: res.duplicate, verified: Boolean(res.memory.verified), backendError: "Successfully retained in your isolated Hindsight workspace." });
+      const res = await confirmSaveMemory({ origin: "Memory Center", title: retainTitle.trim(), body: retainBody.trim(), category: verifiedByPassingRun ? "Successful fixes" : retainCategory, fix: retainBody.trim(), source, verifiedByPassingRun });
+      setRetainNotice({ memId: res.memory.memId, duplicate: res.duplicate, verified: Boolean(res.memory.verified), backendError: res.backendError });
       setSelectedMemId(res.memory.memId);
       setRecallQuery(retainTitle.trim().split(/\s+/).slice(0, 4).join(" "));
       addMemoryOp("RETAIN · Hindsight", res.memory.memId + " · " + activeProject.id, "text-success");
