@@ -764,6 +764,14 @@ export function registerAuthRoutes(
         code: "FORBIDDEN",
       });
     }
+    if (!TEAM_COLOR_RECORD) {
+      return res.status(503).json({
+        verified: false,
+        error: "The team color gate is not configured. Use Google Authenticator or configure ADMIN_TEAM_COLOR_ANSWER.",
+        code: "TEAM_COLOR_GATE_NOT_CONFIGURED",
+        requiredEnv: ["ADMIN_TEAM_COLOR_ANSWER"],
+      });
+    }
     const normalizedColor = normalizeColorAnswer(colorAnswer || "");
     if (!normalizedColor || !verifySecretHash(normalizedColor, TEAM_COLOR_RECORD.salt, TEAM_COLOR_RECORD.hash)) {
       return res.status(401).json({
