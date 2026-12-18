@@ -13,6 +13,15 @@ const authStatePath = path.resolve(
 const databaseUrl = process.env["DATABASE_URL"];
 const dryRun = process.argv.includes("--dry-run");
 
+const AUTH_STATE_COLUMNS = [
+  "singleton_key",
+  "team_code_salt",
+  "team_code_hash",
+  "team_code_updated_at",
+  "totp_secret",
+  "updated_at",
+] as const;
+
 const TABLES = [
   "users",
   "oauth_accounts",
@@ -117,6 +126,26 @@ async function assertPostgresColumnsMatch(
   }
 }
 
+async function assertSystemAuthStateColumnsMatch(client: PoolClient): Promise<void> {
+  const result = await client.query<{ column_name: string }>(
+    `SELECT column_name
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'system_auth_state'
+      ORDER BY ordinal_position`
+  );
+  const destinationColumns = result.rows.map((row) => row.column_name);
+  const expected = new Set<string>(AUTH_STATE_COLUMNS);
+  const actual = new Set(destinationColumns);
+  const missing = AUTH_STATE_COLUMNS.filter((column) => !actual.has(column));
+  const unexpected = destinationColumns.filter((column) => !expected.has(column));
+
+  if (missing.length > 0 || unexpected.length > 0) {
+    throw new Error(
+      `Schema mismatch for public.system_auth_state. Missing in PostgreSQL: ${missing.join(", ") || "none"}; unexpected in PostgreSQL: ${unexpected.join(", ") || "none"}. No rows were written.`
+    );
+  }
+}
+
 async function insertRows(
   client: PoolClient,
   table: (typeof TABLES)[number],
@@ -211,14 +240,13 @@ async function main(): Promise<void> {
           if (!source) throw new Error(`Source table was not loaded: ${table}`);
           await assertPostgresColumnsMatch(client, table, source.columns);
         }
+        await assertSystemAuthStateColumnsMatch(client);
 
-        const destinationCounts: Record<string, number> = {};
         for (const table of TABLES) {
           const result = await client.query<{ count: string }>(
             `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
           );
           const count = Number(result.rows[0]?.count || 0);
-          destinationCounts[table] = count;
           if (count !== 0) {
             throw new Error(
               `Destination table public.${table} is not empty. Migration stopped without changing data.`
@@ -274,6 +302,12 @@ async function main(): Promise<void> {
           if (Number(result.rows[0]?.count || 0) !== insertedCounts[table]) {
             throw new Error(`Post-migration row-count verification failed for ${table}.`);
           }
+        }
+        const migratedAuthCount = await client.query<{ count: string }>(
+          "SELECT count(*)::text AS count FROM public.system_auth_state"
+        );
+        if (Number(migratedAuthCount.rows[0]?.count || 0) !== 1) {
+          throw new Error("Post-migration row-count verification failed for system_auth_state.");
         }
 
         await client.query("COMMIT");
