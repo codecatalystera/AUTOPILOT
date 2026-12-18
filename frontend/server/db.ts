@@ -66,7 +66,7 @@ export interface DbUserRow {
   role: "user" | "admin";
   admin_tier: "Super Admin" | "Admin" | null;
   status: "active" | "inactive" | "suspended";
-  primary_provider: "email" | "google" | "github" | "apple";
+  primary_provider: "email" | "google" | "github" | "apple" | "supabase";
   created_at: string;
   last_login_at: string | null;
   updated_at: string;
@@ -87,7 +87,7 @@ export interface SafeUserDTO {
   adminTier: "Super Admin" | "Admin" | null;
   isAdmin: boolean;
   status: "active" | "inactive" | "suspended";
-  primaryProvider: "email" | "google" | "github" | "apple";
+  primaryProvider: "email" | "google" | "github" | "apple" | "supabase";
   createdAt: string;
   lastLoginAt: string | null;
   linkedProviders: string[];

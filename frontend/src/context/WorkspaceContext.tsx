@@ -32,6 +32,7 @@ import {
   normalizeTaskKey,
   TaskOrigin,
 } from "../utils/hindsightEngine";
+import { supabase } from "../lib/supabase";
 
 const MEMORIES_PREFIX = "autopilot_qa_hindsight_v2";
 const TASKS_PREFIX = "autopilot_qa_tasks_v2";
@@ -762,6 +763,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       await authFetch("/api/auth/logout", { method: "POST" });
     } catch {
       // Clear local session regardless of network hiccup
+    }
+    try {
+      await supabase?.auth.signOut();
+    } catch {
+      // Clear the application session even if Supabase is temporarily unavailable.
     }
     authStateRef.current = { authenticated: false, isAdmin: false, token: null };
     setAuthToken(null);

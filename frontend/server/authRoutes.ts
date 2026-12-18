@@ -290,6 +290,181 @@ export function registerAuthRoutes(
     });
   });
 
+  // Exchange a verified Supabase Auth identity for the app's existing HttpOnly session.
+  // Supabase is the identity provider; existing app APIs and WebSockets continue to
+  // validate the opaque AUTOPILOT session rather than trusting browser-supplied user data.
+  app.post("/api/auth/supabase/exchange", async (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      return res.status(403).json({ error: "Forbidden request origin.", code: "INVALID_ORIGIN" });
+    }
+    if (!checkRateLimit(req, "supabase-exchange", 30)) {
+      return res.status(429).json({ error: "Too many sign-in attempts.", code: "RATE_LIMITED" });
+    }
+
+    const authorization = req.headers.authorization || "";
+    const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
+    const accessToken = match?.[1];
+    if (!accessToken || accessToken.length > 8192) {
+      return res.status(401).json({ error: "A valid Supabase access token is required.", code: "UNAUTHORIZED" });
+    }
+
+    const supabaseUrl = (process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "").trim().replace(/\/+$/, "");
+    const publishableKey = (process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "").trim();
+    if (!supabaseUrl || !publishableKey) {
+      return res.status(503).json({
+        error: "Supabase Auth is not configured on the application server.",
+        code: "SUPABASE_NOT_CONFIGURED",
+      });
+    }
+
+    let authOrigin: string;
+    try {
+      const parsed = new URL(supabaseUrl);
+      if (parsed.protocol !== "https:" && process.env["NODE_ENV"] === "production") {
+        throw new Error("Supabase URL must use HTTPS in production.");
+      }
+      authOrigin = parsed.origin;
+    } catch {
+      return res.status(503).json({ error: "Supabase Auth URL is invalid.", code: "SUPABASE_NOT_CONFIGURED" });
+    }
+
+    let providerUser: {
+      id?: string;
+      email?: string;
+      email_confirmed_at?: string | null;
+      confirmed_at?: string | null;
+      user_metadata?: Record<string, unknown>;
+    };
+    try {
+      const response = await fetch(`${authOrigin}/auth/v1/user`, {
+        method: "GET",
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) {
+        return res.status(401).json({ error: "Supabase session is invalid or expired.", code: "INVALID_SUPABASE_SESSION" });
+      }
+      providerUser = await response.json() as typeof providerUser;
+    } catch {
+      return res.status(502).json({ error: "Unable to verify the Supabase session. Please retry.", code: "SUPABASE_UNAVAILABLE" });
+    }
+
+    const normalizedEmail = normalizeEmail(providerUser.email || "");
+    const emailConfirmed = Boolean(providerUser.email_confirmed_at || providerUser.confirmed_at);
+    if (!providerUser.id || !normalizedEmail || !isValidEmail(normalizedEmail) || !emailConfirmed) {
+      return res.status(403).json({
+        error: "Verify your email address with Supabase before entering the workspace.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
+      });
+    }
+
+    // Administrator access remains on the existing Team Code / TOTP path.
+    if (
+      normalizedEmail === PRIMARY_ADMIN_EMAIL ||
+      normalizedEmail === normalizeEmail(process.env["ADMIN_EMAIL_SECONDARY"] || "")
+    ) {
+      return res.status(403).json({
+        error: "Administrator accounts must use the administrator verification flow.",
+        code: "ADMIN_VERIFICATION_REQUIRED",
+      });
+    }
+
+    const metadata = providerUser.user_metadata && typeof providerUser.user_metadata === "object"
+      ? providerUser.user_metadata
+      : {};
+    const metadataText = (key: string, max: number) =>
+      typeof metadata[key] === "string" ? (metadata[key] as string).trim().slice(0, max) : "";
+    const fullName = metadataText("full_name", 80);
+    const teamName = metadataText("team_name", 80);
+    const developerRole = metadataText("developer_role", 80);
+    const now = new Date().toISOString();
+
+    try {
+      let userRow = db.prepare("SELECT * FROM users WHERE email = ?").get(normalizedEmail) as unknown as DbUserRow | undefined;
+
+      if (userRow && userRow.role === "admin") {
+        return res.status(403).json({
+          error: "Administrator accounts must use the administrator verification flow.",
+          code: "ADMIN_VERIFICATION_REQUIRED",
+        });
+      }
+      if (userRow && userRow.status !== "active") {
+        return res.status(403).json({
+          error: "This account is inactive or suspended. Contact an administrator.",
+          code: userRow.status === "suspended" ? "ACCOUNT_SUSPENDED" : "ACCOUNT_INACTIVE",
+        });
+      }
+
+      if (!userRow) {
+        const existingId = db.prepare("SELECT id FROM users WHERE id = ?").get(providerUser.id);
+        if (existingId) {
+          return res.status(409).json({ error: "This identity is already linked to another account.", code: "ACCOUNT_LINK_CONFLICT" });
+        }
+        db.prepare(
+          `INSERT INTO users (
+            id, email, password_hash, email_verified, full_name, avatar_url, github_username,
+            skills_json, team_name, developer_role, project_details, role, admin_tier, status,
+            primary_provider, created_at, last_login_at, updated_at
+          ) VALUES (?, ?, NULL, 1, ?, '', '', '[]', ?, ?, '', 'user', NULL, 'active', 'supabase', ?, ?, ?)`
+        ).run(
+          providerUser.id,
+          normalizedEmail,
+          fullName || normalizedEmail.split("@")[0],
+          teamName,
+          developerRole,
+          now,
+          now,
+          now
+        );
+      } else {
+        // Link an already verified developer record by its now-confirmed email.
+        // Preserve its stable local user id so existing QA history stays associated.
+        db.prepare(
+          `UPDATE users SET
+            email_verified = 1,
+            password_hash = NULL,
+            primary_provider = 'supabase',
+            full_name = CASE WHEN ? <> '' THEN ? ELSE full_name END,
+            team_name = CASE WHEN ? <> '' THEN ? ELSE team_name END,
+            developer_role = CASE WHEN ? <> '' THEN ? ELSE developer_role END,
+            last_login_at = ?,
+            updated_at = ?
+          WHERE id = ?`
+        ).run(fullName, fullName, teamName, teamName, developerRole, developerRole, now, now, userRow.id);
+      }
+
+      userRow = db.prepare("SELECT * FROM users WHERE email = ?").get(normalizedEmail) as unknown as DbUserRow | undefined;
+      if (!userRow || userRow.role !== "user" || userRow.status !== "active") {
+        return res.status(403).json({ error: "This account is not eligible for developer workspace access.", code: "ACCOUNT_NOT_ELIGIBLE" });
+      }
+
+      const session = createUserSession({
+        userId: userRow.id,
+        isAdminSession: false,
+        adminTier: null,
+        verifiedVia: "supabase",
+        ipAddress: req.ip || "",
+        userAgent: String(req.headers["user-agent"] || ""),
+      });
+      res.cookie(SESSION_COOKIE_NAME, session.rawToken, {
+        ...SESSION_COOKIE_OPTS,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
+      return res.json({
+        token: session.rawToken,
+        expiresAt: session.expiresAt,
+        user: toSafeUserDTO(userRow, "supabase"),
+        isAdminSession: false,
+      });
+    } catch {
+      return res.status(500).json({ error: "Unable to create the application session.", code: "SESSION_CREATION_FAILED" });
+    }
+  });
+
   // Refresh session expiration
   app.post("/api/auth/refresh", requireAuth, (req, res) => {
     const auth = (req as express.Request & { auth: AuthenticatedContext }).auth;
@@ -407,96 +582,11 @@ export function registerAuthRoutes(
     });
   });
 
-  // Email & Password Registration
-  app.post("/api/auth/register", async (req, res) => {
-    if (!checkRateLimit(req, "register", 20)) {
-      return res.status(429).json({ error: "Too many registration attempts.", code: "RATE_LIMITED" });
-    }
-    const { email, password, fullName, teamName, developerRole } = req.body as {
-      email?: string;
-      password?: string;
-      fullName?: string;
-      teamName?: string;
-      developerRole?: string;
-    };
-    const normalizedEmail = normalizeEmail(email || "");
-    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
-      return res.status(400).json({ error: "Please enter a valid email address.", code: "INVALID_EMAIL" });
-    }
-    if (!password || password.length < 8) {
-      return res.status(400).json({
-        error: "Password must be at least 8 characters long.",
-        code: "WEAK_PASSWORD",
-      });
-    }
-    if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-      return res.status(400).json({
-        error: "Password must include at least one letter and one number.",
-        code: "WEAK_PASSWORD",
-      });
-    }
-
-    const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(normalizedEmail);
-    if (existing) {
-      return res.status(409).json({
-        error: "An account with this email already exists. Please sign in instead.",
-        code: "DUPLICATE_ACCOUNT",
-      });
-    }
-
-    const now = new Date().toISOString();
-    const userId = crypto.randomUUID();
-    const passwordHash = hashPassword(password);
-    const cleanName = (fullName || "").trim() || normalizedEmail.split("@")[0];
-
-    db.prepare(
-      `INSERT INTO users (
-        id, email, password_hash, email_verified, full_name, avatar_url, github_username,
-        skills_json, team_name, developer_role, project_details, role, admin_tier, status,
-        primary_provider, created_at, last_login_at, updated_at
-      ) VALUES (?, ?, ?, 0, ?, '', '', '[]', ?, ?, '', 'user', NULL, 'active', 'email', ?, ?, ?)`
-    ).run(
-      userId,
-      normalizedEmail,
-      passwordHash,
-      cleanName.slice(0, 80),
-      (teamName || "").trim().slice(0, 80),
-      (developerRole || "").trim().slice(0, 80),
-      now,
-      now,
-      now
-    );
-
-    const rawVerifyToken = crypto.randomBytes(24).toString("hex");
-    db.prepare(
-      `INSERT INTO email_verifications (id, user_id, token_hash, expires_at, used_at, created_at)
-       VALUES (?, ?, ?, ?, NULL, ?)`
-    ).run(
-      crypto.randomUUID(),
-      userId,
-      sha256Hex(rawVerifyToken),
-      new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      now
-    );
-
-    const verifyUrl = `${getRedirectUri("/")}#/verify-email?token=${rawVerifyToken}`;
-    const emailResult = await sendTransactionalEmail({
-      to: normalizedEmail,
-      subject: "Verify your AUTOPILOT QA email address",
-      html: `<p>Welcome to AUTOPILOT QA.</p><p>Verify your email by opening: <a href="${verifyUrl}">${verifyUrl}</a></p>`,
-    });
-
-    const userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as unknown as DbUserRow;
-    onBroadcastEvent?.({
-      type: "user:registered",
-      payload: { provider: "email", createdAt: now },
-    });
-
-    return res.status(201).json({
-      user: toSafeUserDTO(userRow, "email"),
-      verificationRequired: true,
-      emailVerificationSent: emailResult.sent,
-      emailDeliveryError: emailResult.sent ? null : emailResult.reason,
+  // New developer registrations are handled by Supabase Auth.
+  app.post("/api/auth/register", (_req, res) => {
+    return res.status(410).json({
+      error: "Developer registration has moved to Supabase Auth. Use the AUTOPILOT QA sign-up page.",
+      code: "SUPABASE_REGISTRATION_REQUIRED",
     });
   });
 
@@ -522,7 +612,7 @@ export function registerAuthRoutes(
       .prepare("SELECT * FROM users WHERE email = ?")
       .get(normalizedEmail) as unknown as DbUserRow | undefined;
 
-    if (!userRow || !userRow.password_hash) {
+    if (!userRow || !userRow.role || userRow.role !== "admin" || !userRow.password_hash) {
       return res.status(401).json({
         error: "Invalid email or password.",
         code: "INVALID_CREDENTIALS",
