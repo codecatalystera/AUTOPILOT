@@ -448,9 +448,8 @@ export function OverviewPage() {
               </span>
             </div>
             <p className="font-body text-body-sm text-on-surface">
-              Submitted code is never executed in your browser. Only existing backend endpoints (
-              <span className="font-mono text-secondary">/api/ai/diagnose</span>) are called; isolated sandboxed runner (
-              <span className="font-mono text-warning">{MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>) and Hindsight storage APIs still require backend team implementation.
+              Submitted code is reviewed by AI and is never executed in the browser. Hindsight Retain, Recall, and Reflect use the authenticated workspace backend. Automated isolated test execution is not implemented yet (
+              <span className="font-mono text-warning">{MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
