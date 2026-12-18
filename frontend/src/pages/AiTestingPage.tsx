@@ -25,8 +25,8 @@ import { MemoryCategory } from "../types";
 import { MISSING_BACKEND_CAPABILITIES } from "../utils/codeRunner";
 
 type ExecutionPreviewState =
-  | "Passed"
-  | "Failed"
+  | "Analyzed"
+  | "PotentialIssues"
   | "Running"
   | "Empty"
   | "InvalidInput"
@@ -82,8 +82,8 @@ const DEFAULT_ERROR_LOG =
   "Error: Order ord_98412 already marked paid for event evt_3Qx9Lk2e (concurrent retry at src/webhooks/stripeHandler.ts:7)";
 
 const DEFAULT_FINDING: FindingState = {
-  testId: "TEST-209",
-  findingTitle: "TEST-209 · Concurrent Stripe webhook retry",
+  testId: "SAMPLE-ANALYSIS",
+  findingTitle: "Sample AI Review · Concurrent Stripe webhook retry",
   fileLine: "src/webhooks/stripeHandler.ts:6–9",
   likelyCause:
     "Likely cause: Non-atomic check-then-act allows concurrent retries to call markPaid() twice before record(event.id) commits.",
@@ -93,7 +93,7 @@ const DEFAULT_FINDING: FindingState = {
   matchedMemoryTitle: "Enforce idempotency keys on Stripe webhook retries",
   matchedMemorySource: "QA-104 · TEST-209",
   matchedMemoryDate: "2026-12-14 14:22 UTC",
-  matchedMemoryVerified: true,
+  matchedMemoryVerified: false,
   matchReason:
     "Concurrent Stripe webhook retry / duplicate event.id signature matches prior order-state race in QA-104.",
   relevance: "96% relevance",
@@ -111,8 +111,8 @@ const PREVIEW_STATES: Array<{
   label: string;
   textClass: string;
 }> = [
-  { id: "Passed", label: "Passed", textClass: "text-success" },
-  { id: "Failed", label: "Failed", textClass: "text-error" },
+  { id: "Analyzed", label: "AI Review Complete", textClass: "text-success" },
+  { id: "PotentialIssues", label: "Potential Issue", textClass: "text-warning" },
   { id: "Running", label: "Running", textClass: "text-running" },
   { id: "Empty", label: "Empty", textClass: "text-text-secondary" },
   { id: "InvalidInput", label: "Invalid Input", textClass: "text-warning" },
@@ -125,7 +125,6 @@ export function AiTestingPage() {
     memories,
     activeProject,
     confirmSaveMemory,
-    addTestRun,
     addBug,
     settings,
     aiConfigured,
@@ -167,7 +166,7 @@ export function AiTestingPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Execution & Results state
-  const [execState, setExecState] = useState<ExecutionPreviewState>("Failed");
+  const [execState, setExecState] = useState<ExecutionPreviewState>("Empty");
   const [durationLabel, setDurationLabel] = useState("2.45s");
   const [apiErrorDetail, setApiErrorDetail] = useState<string | null>(null);
   const [finding, setFinding] = useState<FindingState>(DEFAULT_FINDING);
@@ -351,15 +350,6 @@ export function AiTestingPage() {
       controller.abort();
     }, 30000);
 
-    const runType =
-      inputType === "Bug reproduction steps"
-        ? "Bug Repro"
-        : inputType === "Test scenarios"
-        ? "Scenario"
-        : inputType === "Functional requirements"
-        ? "Requirement"
-        : "Source Code";
-
     const localMatch = suggestSolutionForTask(`${testName} ${errorLog} ${code}`)?.matchedMemories[0]
       ?.memory;
 
@@ -392,33 +382,16 @@ export function AiTestingPage() {
         return;
       }
 
-      const nextStatus: ExecutionPreviewState = data.status === "Passed" ? "Passed" : "Failed";
-      const aiMatchedNode =
-        memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
-
-      if (aiMatchedNode) {
-        incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
+      if (data.assessment !== "No obvious issue" && data.assessment !== "Potential issue") {
+        throw new Error("The AI response did not contain a valid static-review assessment.");
       }
-
-      const createdRun = addTestRun({
-        name: testName.trim(),
-        type: runType,
-        status: nextStatus === "Passed" ? "Passed" : "Failed",
-        duration: totalSec,
-        issues: nextStatus === "Passed" ? 0 : Math.max(1, Number(data.issuesCount) || 1),
-        summary: data.likelyCause || "Diagnostic complete.",
-        logs: [
-          `> Endpoint: POST /api/ai/diagnose (${totalSec})`,
-          `> Target: ${target} (${language})`,
-          `> File & Line: ${data.fileLine || target}`,
-          `> Likely Cause: ${data.likelyCause || "Completed"}`,
-          `> Note: Automated isolated container runner (${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}) not yet provided.`,
-        ],
-      });
-
+      const nextStatus: ExecutionPreviewState = data.assessment === "No obvious issue" ? "Analyzed" : "PotentialIssues";
+      const aiMatchedNode = memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
+      if (aiMatchedNode) incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
+      const analysisId = "AI-ANALYSIS-" + Date.now();
       setFinding({
-        testId: createdRun.id,
-        findingTitle: `${createdRun.id} · ${data.findingTitle || testName.trim()}`,
+        testId: analysisId,
+        findingTitle: `${analysisId} · ${data.findingTitle || testName.trim()}`,
         fileLine: data.fileLine || `${target} (active editor)`,
         likelyCause: data.likelyCause || "Diagnostic complete.",
         suggestedFix: data.suggestedFix || DEFAULT_FINDING.suggestedFix,
@@ -432,7 +405,7 @@ export function AiTestingPage() {
       });
 
       setApiErrorDetail(
-        `Diagnosed via existing /api/ai/diagnose endpoint. True container execution requires ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}.`
+        `AI static review completed via /api/ai/diagnose in ${totalSec}. No code was executed and no test run was recorded. Automated execution requires ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}.`
       );
       setExecState(nextStatus);
     } catch (err) {
@@ -483,7 +456,7 @@ export function AiTestingPage() {
     setValidationError(null);
     setApiErrorDetail(null);
     setRememberNotice(null);
-    setExecState("Failed");
+    setExecState("PotentialIssues");
     setDurationLabel("2.45s");
   };
 
@@ -564,23 +537,23 @@ export function AiTestingPage() {
 
   const statusMeta = (() => {
     switch (execState) {
-      case "Passed":
+      case "Analyzed":
         return {
-          badgeText: "Passed",
+          badgeText: "AI Review Complete",
           badgeClass: "bg-surface border-success text-success",
           icon: CheckCircle2,
           width: "100%",
           barClass: "bg-success",
-          step: "Run passed — ready for developer confirmation",
+          step: "Static AI review completed — actual tests are still required",
         };
-      case "Failed":
+      case "PotentialIssues":
         return {
-          badgeText: "Failed",
-          badgeClass: "bg-surface border-error text-error",
-          icon: XCircle,
+          badgeText: "Potential Issue",
+          badgeClass: "bg-surface border-warning text-warning",
+          icon: AlertTriangle,
           width: "100%",
-          barClass: "bg-error",
-          step: "Failure detected — inspect file/line reference and suggested fix",
+          barClass: "bg-warning",
+          step: "AI review identified a possible issue — verify with actual tests",
         };
       case "Running":
         return {
@@ -589,16 +562,16 @@ export function AiTestingPage() {
           icon: RefreshCw,
           width: "55%",
           barClass: "bg-running",
-          step: "Submitting to existing backend diagnostic endpoint...",
+          step: "Submitting code for AI static review...",
         };
       case "Empty":
         return {
-          badgeText: apiErrorDetail ? "Stopped" : "Empty",
+          badgeText: apiErrorDetail ? "Stopped" : "Not reviewed",
           badgeClass: "bg-surface-secondary border-outline text-text-secondary",
           icon: Clock,
           width: "0%",
           barClass: "bg-secondary",
-          step: apiErrorDetail ? "Run stopped by developer" : "No test run started yet",
+          step: apiErrorDetail ? "AI review stopped" : "No AI review requested yet",
         };
       case "InvalidInput":
         return {
@@ -633,13 +606,13 @@ export function AiTestingPage() {
   const noticeContent = (() => {
     if (execState === "Running") {
       return {
-        title: "Running backend diagnostics...",
-        desc: "Calling POST /api/ai/diagnose (30s timeout). Submitted code is never executed in the browser. Click Stop Run to cancel.",
+        title: "Running AI code review...",
+        desc: "Calling POST /api/ai/diagnose (30s timeout). This is static AI review only; submitted code is not executed. Click Stop Review to cancel.",
       };
     }
     if (execState === "Empty") {
       return {
-        title: apiErrorDetail ? "Run Stopped" : "No Test Run Yet",
+        title: apiErrorDetail ? "AI Review Stopped" : "No AI Review Yet",
         desc:
           apiErrorDetail ||
           "Paste code, select language and test target, optionally add an error log, and click Run tests and diagnose.",
@@ -650,12 +623,12 @@ export function AiTestingPage() {
         title: "Invalid Input",
         desc:
           validationError ||
-          "Please provide both a Test Name and non-empty code or scenario before running tests.",
+          "Please provide both a Test Name and non-empty code or scenario before requesting AI review.",
       };
     }
     if (execState === "Timeout") {
       return {
-        title: "Backend Timeout (30.00s)",
+        title: "AI Review Timeout (30.00s)",
         desc:
           apiErrorDetail ||
           "Execution did not finish within the 30s timeout window. Narrow the test target and retry.",
@@ -663,10 +636,10 @@ export function AiTestingPage() {
     }
     if (execState === "Disconnected") {
       return {
-        title: "Backend Runner / Diagnostics Unavailable",
+        title: "AI Review Service Unavailable",
         desc:
           apiErrorDetail ||
-          "No isolated backend test runner endpoint exists yet and GROQ_API_KEY is unset. Review missing backend endpoints below.",
+          "The AI review endpoint is unavailable. No code was executed; the isolated test runner is not implemented yet.",
       };
     }
     return null;
@@ -699,7 +672,7 @@ export function AiTestingPage() {
             </span>
           </div>
           <p className="font-body text-body-md text-text-secondary">
-            Submit code for backend failure diagnostics, inspect file/line references and suggested fixes, and confirm verified fixes into {activeProject.name} Hindsight memory.
+            Submit code for AI static review, inspect potential issues and suggested fixes, and save unverified observations to {activeProject.name} Hindsight memory.
           </p>
         </div>
       </section>
