@@ -479,9 +479,13 @@ async function startServer() {
         return res.status(400).json({ error: "Test Name and code/scenario are required.", code: "INVALID_INPUT" });
       }
 
-      const memoryContext = (memories || [])
-        .slice(0, 5)
-        .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Sample"}) — ${m.body}`)
+      const remoteMemories = await recallWorkspaceMemories(
+        req,
+        `${testName || ""} ${errorLog || ""} ${code || ""}`
+      );
+      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
+      const memoryContext = combinedMemories
+        .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Hindsight"}) — ${m.body}`)
         .join("\n");
 
       const prompt = [
