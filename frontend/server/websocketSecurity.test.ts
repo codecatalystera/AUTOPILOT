@@ -46,6 +46,15 @@ test("production origin allowlist fails closed without configured origins", () =
   assert.equal(isAllowedWebSocketOrigin("https://app.example.com", allowed), false);
 });
 
+test("production origin allowlist rejects plaintext HTTP origins", () => {
+  const allowed = getAllowedWebSocketOrigins({
+    appUrl: "http://app.example.com",
+    configuredOrigins: "http://preview.example.com",
+    isProduction: true,
+  });
+  assert.equal(allowed.size, 0);
+});
+
 test("fixed-window limiter blocks excess attempts and resets after the window", () => {
   const limiter = createFixedWindowRateLimiter(2, 1_000, 10);
   assert.equal(limiter.allow("client-a", 100), true);
