@@ -601,11 +601,27 @@ export function registerAuthRoutes(
   });
 
   // Resend verification email (authenticated)
-  app.post("/api/auth/verify-email/resend", requireAuth, async (req, res) => {
-    const auth = (req as express.Request & { auth: AuthenticatedContext }).auth;
-    if (auth.user.email_verified) {
-      return res.json({ alreadyVerified: true });
+  app.post("/api/auth/verify-email/resend", async (req, res) => {
+    if (!enforceCookieMutationOrigin(req, res)) return;
+    if (!checkRateLimit(req, "verify-email-resend", 5)) {
+      return res.status(429).json({ sent: false, error: "Too many verification requests. Please wait and try again.", code: "RATE_LIMITED" });
     }
+
+    const auth = getAuthFromRequest(req);
+    const requestedEmail = typeof req.body?.email === "string" ? req.body.email : "";
+    const normalizedEmail = normalizeEmail(auth?.user.email || requestedEmail);
+    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ sent: false, error: "A valid email address is required.", code: "INVALID_EMAIL" });
+    }
+
+    const userRow = db.prepare("SELECT id, email, email_verified FROM users WHERE email = ?")
+      .get(normalizedEmail) as { id: string; email: string; email_verified: number } | undefined;
+
+    // Do not disclose whether an email address has an account.
+    if (!userRow || userRow.email_verified) {
+      return res.json({ sent: true, alreadyVerified: Boolean(userRow?.email_verified) });
+    }
+
     const rawToken = crypto.randomBytes(24).toString("hex");
     const now = new Date().toISOString();
     db.prepare(
@@ -613,7 +629,7 @@ export function registerAuthRoutes(
        VALUES (?, ?, ?, ?, NULL, ?)`
     ).run(
       crypto.randomUUID(),
-      auth.user.id,
+      userRow.id,
       sha256Hex(rawToken),
       new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       now
@@ -621,7 +637,7 @@ export function registerAuthRoutes(
 
     const verifyUrl = `${getRedirectUri("/")}#/verify-email?token=${rawToken}`;
     const emailResult = await sendTransactionalEmail({
-      to: auth.user.email,
+      to: userRow.email,
       subject: "Verify your AUTOPILOT QA email",
       html: `<p>Click to verify your email: <a href="${verifyUrl}">${verifyUrl}</a></p>`,
     });
@@ -634,7 +650,6 @@ export function registerAuthRoutes(
         requiredEnv: ["RESEND_API_KEY", "EMAIL_FROM"],
       });
     }
-
     return res.json({ sent: true });
   });
 
