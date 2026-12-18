@@ -110,6 +110,7 @@ export function BugIntelligencePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bugId: selectedId,
+          projectId: activeProject.id,
           title: active?.title,
           description: active?.description,
           relatedTest: active?.relatedTest,
