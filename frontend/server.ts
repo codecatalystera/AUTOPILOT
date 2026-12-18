@@ -268,6 +268,69 @@ async function startServer() {
   );
   registerAdminRoutes(app, () => wsClients.size);
 
+  const recallWorkspaceMemories = async (
+    req: express.Request,
+    query: string
+  ): Promise<Array<{ memId: string; title: string; body: string; fix?: string; source?: string; category?: string; verified?: boolean }>> => {
+    const auth = getAuthFromRequest(req);
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+    const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
+    const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
+    if (!auth || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId) || !backendUrl || !internalKey || !query.trim()) {
+      return [];
+    }
+    try {
+      const response = await fetch(`${backendUrl}/api/memory/workspace/recall`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-autopilot-internal-key": internalKey,
+        },
+        body: JSON.stringify({
+          userId: auth.user.id,
+          projectId,
+          query: query.trim().slice(0, 1200),
+          limit: 5,
+        }),
+      });
+      if (!response.ok) return [];
+      const payload = await response.json().catch(() => ({}));
+      const raw = Array.isArray(payload?.memories) ? payload.memories : [];
+      return raw.slice(0, 5).map((value: unknown, index: number) => {
+        const item = value && typeof value === "object" ? value as Record<string, unknown> : {};
+        const metadata = item.metadata && typeof item.metadata === "object"
+          ? item.metadata as Record<string, unknown>
+          : {};
+        const body = String(item.text || item.content || item.memory || "");
+        return {
+          memId: String(metadata.memId || item.id || item.memory_id || `HINDSIGHT-${index + 1}`),
+          title: String(metadata.title || body.slice(0, 96) || "Hindsight memory"),
+          body,
+          fix: typeof metadata.fix === "string" ? metadata.fix : undefined,
+          source: typeof metadata.source === "string" ? metadata.source : "Hindsight workspace",
+          category: typeof metadata.category === "string" ? metadata.category : "Developer observations",
+          verified: metadata.verified === true,
+        };
+      }).filter((memory: { body: string }) => Boolean(memory.body.trim()));
+    } catch (error) {
+      console.error("AI Hindsight recall failed:", error);
+      return [];
+    }
+  };
+
+  const mergeMemoryContext = (
+    remote: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }>,
+    local: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }> | undefined
+  ) => {
+    const seen = new Set<string>();
+    return [...remote, ...(local || [])].filter((memory) => {
+      const key = `${memory.memId}:${memory.title.trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return Boolean(memory.body.trim());
+    }).slice(0, 5);
+  };
+
   app.post("/api/ai/agent", async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
