@@ -51,7 +51,7 @@ const PRELOADED_RCA: Record<string, RcaReport> = {
 };
 
 export function BugIntelligencePage() {
-  const { bugs, memories, updateBug, addMemoryOp, incrementRetrieval, navigate } = useWorkspace();
+  const { bugs, memories, updateBug, addMemoryOp, incrementRetrieval, navigate, activeProject } = useWorkspace();
   const [selectedId, setSelectedId] = useState("QA-104");
   const [rca, setRca] = useState<RcaReport>(PRELOADED_RCA["QA-104"]);
   const [analyzing, setAnalyzing] = useState(false);
