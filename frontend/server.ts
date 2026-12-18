@@ -9,7 +9,7 @@ import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
 import { checkRateLimit, getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
-import { recordAiRequestLog, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
+import { recordAiRequestLog, resolveSessionById, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
 import { SESSION_COOKIE_NAME } from "./server/oauth.ts";
 import {
   createFixedWindowRateLimiter,
@@ -154,7 +154,7 @@ async function startServer() {
   });
   type WsClientContext = {
     auth: AuthenticatedContext;
-    sessionToken: string;
+    sessionId: string;
     ipAddress: string;
     lastSessionCheckAt: number;
     messageWindowStartedAt: number;
@@ -292,7 +292,7 @@ async function startServer() {
         context.lastSessionCheckAt = now;
         let currentAuth: AuthenticatedContext | null = null;
         try {
-          currentAuth = resolveSessionByRawToken(context.sessionToken);
+          currentAuth = resolveSessionById(context.sessionId);
         } catch {
           // Fail closed if the session store cannot be checked.
           wsClients.delete(ws);
@@ -379,7 +379,7 @@ async function startServer() {
     const now = Date.now();
     pendingUpgradeAuth.set(request, {
       auth,
-      sessionToken,
+      sessionId: auth.sessionId,
       ipAddress,
       lastSessionCheckAt: now,
       messageWindowStartedAt: now,
