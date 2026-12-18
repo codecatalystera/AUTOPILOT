@@ -26,6 +26,21 @@ The initial schema covers:
 
 RLS is enabled on every table. No `anon` or `authenticated` grants or policies are present; this is intentional for server-only access. A privileged backend connection is required. Never put its credentials in frontend code or any `VITE_*` / `NEXT_PUBLIC_*` variable.
 
+## Current code foundations (18 December 2026)
+
+- `frontend/server/postgres.ts` provides a server-only `pg.Pool`, verified TLS, a startup connection check, parameterized query helper, transaction helper, and pool shutdown helper.
+- `frontend/scripts/migrate-sqlite-to-postgres.ts` transfers the 11 SQLite tables and the existing `.autopilot-auth.json` values into the 12 PostgreSQL tables. It uses one PostgreSQL transaction, locks the destination tables, refuses to proceed unless every destination table is empty, and checks row counts before commit.
+- The utility does not delete or modify the SQLite source. It also refuses to generate missing auth-state values; the existing team-code salt/hash and primary TOTP secret must be present.
+- The utility is a one-time guarded import, not an automatic startup task. Do not run it against the live Supabase project until a verified SQLite backup and an isolated rehearsal are available.
+
+Example command (run only in a trusted server-side environment where both source files are present; never put credentials in shell history or commit them):
+
+```sh
+npm run migrate:sqlite-to-postgres
+```
+
+The command reads `DATABASE_URL`, `SQLITE_DB_PATH` (default `.autopilot-qa.db`), and `AUTH_STATE_PATH` (default `.autopilot-auth.json`). The database URL must be a private environment secret. A destination containing any records is intentionally rejected; do not truncate production tables to make this utility run.
+
 ## Connection configuration
 
 Render runs a persistent Node server, but its outbound network may be IPv4-only. Use the Supabase **shared pooler, session mode** connection string copied from the project's Connect dialog unless the Render service's network is confirmed to support the direct IPv6 endpoint.
