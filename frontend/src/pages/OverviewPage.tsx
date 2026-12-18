@@ -340,10 +340,10 @@ export function OverviewPage() {
     if (!lastDiagnosis || lastLoggedBugId) return;
     const created = addBug({
       title: `${testName.trim() || "Potential Issue"} (${lastDiagnosis.fileLine})`,
-      description: lastDiagnosis.likelyCause,
-      severity: "High",
+      description: `AI-suggested finding — not yet confirmed by execution. ${lastDiagnosis.likelyCause}`,
+      severity: "Medium",
       status: "Open",
-      priority: "P1 - High",
+      priority: "P2 - Medium",
       relatedTest: `${testName.trim() || "Code review"} · ${lastAnalysisId || "AI analysis"}`,
       stepsToReproduce: [
         `Inspect ${lastDiagnosis.fileLine}`,
@@ -963,7 +963,7 @@ export function OverviewPage() {
                     >
                       <div className="flex items-center gap-gutter-xs font-label text-label-md">
                         <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Execution Timeout (30.0s)</span>
+                        <span>AI Review Timeout (30.0s)</span>
                       </div>
                       <p className="font-body text-body-sm text-text-secondary">
                         {runnerStatusDetail ||
