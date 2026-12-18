@@ -263,7 +263,7 @@ export function OverviewPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({ testName: cleanName, language, target, inputType: "Source code", errorLog: errorLog.trim(), code, memories: memories.slice(0, 5) }),
+        body: JSON.stringify({ testName: cleanName, projectId: activeProject.id, language, target, inputType: "Source code", errorLog: errorLog.trim(), code, memories: memories.slice(0, 5) }),
       });
       const data = await resp.json().catch(() => ({}));
       stopTimers();
