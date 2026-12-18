@@ -686,7 +686,7 @@ export function SignInPage() {
               disabled={submitting}
               className="self-start px-gutter-md py-gutter-xs rounded border border-outline text-secondary hover:opacity-90 disabled:opacity-60 font-label text-label-md"
             >
-              Resend verification email to ${verificationPendingEmail}
+              Resend verification email to {verificationPendingEmail}
             </button>
           )}
 
