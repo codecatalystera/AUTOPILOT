@@ -53,13 +53,28 @@ const STATE_COOKIE_OPTS = {
 };
 
 const attemptWindows = new Map<string, { count: number; resetAt: number }>();
+const ATTEMPT_WINDOW_MS = 5 * 60 * 1000;
+const MAX_ATTEMPT_WINDOWS = 10_000;
+let rateLimitChecksSincePrune = 0;
 
 export function checkRateLimit(req: express.Request, bucket: string, max = 30): boolean {
   const key = `${req.ip || "local"}::${bucket}`;
   const now = Date.now();
   const entry = attemptWindows.get(key);
-  if (!entry || now > entry.resetAt) {
-    attemptWindows.set(key, { count: 1, resetAt: now + 5 * 60 * 1000 });
+
+  // Bound attacker-controlled IP cardinality and periodically discard expired
+  // entries so rate-limit bookkeeping itself cannot grow without limit.
+  rateLimitChecksSincePrune += 1;
+  if (rateLimitChecksSincePrune >= 256 || attemptWindows.size >= MAX_ATTEMPT_WINDOWS) {
+    rateLimitChecksSincePrune = 0;
+    for (const [candidate, value] of attemptWindows) {
+      if (now >= value.resetAt) attemptWindows.delete(candidate);
+    }
+  }
+
+  if (!entry || now >= entry.resetAt) {
+    if (!entry && attemptWindows.size >= MAX_ATTEMPT_WINDOWS) return false;
+    attemptWindows.set(key, { count: 1, resetAt: now + ATTEMPT_WINDOW_MS });
     return true;
   }
   if (entry.count >= max) return false;
