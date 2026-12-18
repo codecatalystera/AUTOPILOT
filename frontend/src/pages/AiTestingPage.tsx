@@ -217,17 +217,17 @@ export function AiTestingPage() {
     setAgentBusy(true);
 
     const wantsTestGeneration =
-      /\\b(generate|create|write|prepare)\\b[\\s\\S]*\\b(test cases?|test suite|tests?)\\b/i.test(clean) ||
-      /\\b(test cases?|test suite)\\b[\\s\\S]*\\b(generate|create|write)\\b/i.test(clean);
+      /\b(generate|create|write|prepare)\b[\s\\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
+      /\b(test cases?|test suite)\b[\s\\S]*\b(generate|create|write)\b/i.test(clean);
     const endpoint = wantsTestGeneration ? "/api/ai/generate-tests" : "/api/ai/agent";
 
     try {
       const requestBody = wantsTestGeneration
         ? {
             sourceType: "Natural Language",
-            content: [clean, includeEditorCode && code.trim() ? `Editor code:\\n${code}` : ""]
+            content: [clean, includeEditorCode && code.trim() ? `Editor code:\n${code}` : ""]
               .filter(Boolean)
-              .join("\\n\\n"),
+              .join("\n\n"),
             memories: memories.slice(0, 5),
           }
         : {
@@ -252,16 +252,16 @@ export function AiTestingPage() {
         }
         const formattedCases = cases
           .map((testCase: { title?: string; expected?: string; category?: string }, index: number) =>
-            `${index + 1}. [${testCase.category || "Test"}] ${testCase.title || "Untitled test"}\\n   Expected: ${testCase.expected || "Not provided"}`
+            `${index + 1}. [${testCase.category || "Test"}] ${testCase.title || "Untitled test"}\n   Expected: ${testCase.expected || "Not provided"}`
           )
-          .join("\\n\\n");
+          .join("\n\n");
         setMessages((prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
             role: "agent",
             meta: `Groq Test Generation · ${cases.length} cases`,
-            text: `${data.suiteName || "Generated Test Suite"}\\n\\n${formattedCases}`,
+            text: `${data.suiteName || "Generated Test Suite"}\n\n${formattedCases}`,
             category: "Testing patterns",
           },
         ]);
