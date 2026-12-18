@@ -150,6 +150,7 @@ async function startServer() {
     noServer: true,
     maxPayload: 16 * 1024,
     perMessageDeflate: false,
+    clientTracking: false,
   });
   type WsClientContext = {
     auth: AuthenticatedContext;
