@@ -1502,6 +1502,15 @@ export function registerAuthRoutes(
       );
     }
 
+    if (!userRow.email_verified) {
+      params.res.status(403).type("html").send(
+        renderOAuthCallbackHtml(false, {
+          errorMessage: "This email address is not verified with the identity provider. Verify the address or use the email verification link before signing in.",
+        })
+      );
+      return;
+    }
+
     // Security requirement: NEVER grant admin privileges simply by logging in via Google/GitHub
     const session = createUserSession({
       userId: userRow.id,
