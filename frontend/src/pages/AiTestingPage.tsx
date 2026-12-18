@@ -217,8 +217,8 @@ export function AiTestingPage() {
     setAgentBusy(true);
 
     const wantsTestGeneration =
-      /\b(generate|create|write|prepare)\b[\s\\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
-      /\b(test cases?|test suite)\b[\s\\S]*\b(generate|create|write)\b/i.test(clean);
+      /\b(generate|create|write|prepare)\b[\s\S]*\b(test cases?|test suite|tests?)\b/i.test(clean) ||
+      /\b(test cases?|test suite)\b[\s\S]*\b(generate|create|write)\b/i.test(clean);
     const endpoint = wantsTestGeneration ? "/api/ai/generate-tests" : "/api/ai/agent";
 
     try {
