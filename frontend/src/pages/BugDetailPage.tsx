@@ -31,6 +31,8 @@ export function BugDetailPage() {
     duplicate: boolean;
     backendError: string;
   } | null>(null);
+  const [retainingMemory, setRetainingMemory] = useState(false);
+  const [retainError, setRetainError] = useState<string | null>(null);
 
   useEffect(() => {
     setRetainedNotice(null);
@@ -229,39 +231,49 @@ export function BugDetailPage() {
                   {retainedNotice
                     ? retainedNotice.duplicate
                       ? `Duplicate merged under ${retainedNotice.memId} in scoped Hindsight Memory.`
-                      : `Confirmed locally as ${retainedNotice.memId} (Unverified until linked test passes).`
+                      : `Saved to Hindsight as ${retainedNotice.memId} (unverified until linked test passes).`
                     : "Confirm and store this fix suggestion in scoped Hindsight memory."}
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (retainedNotice) {
                       navigate("memory-center");
                       return;
                     }
-                    const res = confirmSaveMemory({
-                      origin: "Bug Report",
-                      title: `${bug.id}: ${bug.title}`,
-                      body: bug.description,
-                      category: "Developer observations",
-                      fix: bug.suggestedFix,
-                      source: `${bug.id} · ${bug.relatedTest}`,
-                      test: bug.relatedTest,
-                      bug: bug.id,
-                      relevance: "88%",
-                      verifiedByPassingRun: false,
-                    });
-                    updateBug(
-                      bug.id,
-                      { linkedMemory: res.memory.memId },
-                      `Confirmed memory note ${res.memory.memId}`
-                    );
-                    setRetainedNotice({
-                      memId: res.memory.memId,
-                      duplicate: res.duplicate,
-                      backendError: res.backendError,
-                    });
+                    if (retainingMemory) return;
+                    setRetainingMemory(true);
+                    setRetainError(null);
+                    try {
+                      const res = await confirmSaveMemory({
+                        origin: "Bug Report",
+                        title: `${bug.id}: ${bug.title}`,
+                        body: bug.description,
+                        category: "Developer observations",
+                        fix: bug.suggestedFix,
+                        source: `${bug.id} · ${bug.relatedTest}`,
+                        test: bug.relatedTest,
+                        bug: bug.id,
+                        relevance: "88%",
+                        verifiedByPassingRun: false,
+                      });
+                      updateBug(
+                        bug.id,
+                        { linkedMemory: res.memory.memId },
+                        `Retained Hindsight memory ${res.memory.memId}`
+                      );
+                      setRetainedNotice({
+                        memId: res.memory.memId,
+                        duplicate: res.duplicate,
+                        backendError: res.backendError,
+                      });
+                    } catch (error) {
+                      setRetainError(error instanceof Error ? error.message : "Hindsight retain failed. Nothing was saved.");
+                    } finally {
+                      setRetainingMemory(false);
+                    }
                   }}
+                  disabled={retainingMemory}
                   className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-elevated border border-outline text-secondary hover:border-secondary transition-colors"
                 >
                   <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -273,8 +285,13 @@ export function BugDetailPage() {
                 </button>
               </div>
               {retainedNotice && (
-                <span role="status" className="font-mono text-mono-sm text-warning">
+                <span role="status" className="font-mono text-mono-sm text-success">
                   {retainedNotice.backendError}
+                </span>
+              )}
+              {retainError && (
+                <span role="alert" className="font-mono text-mono-sm text-error">
+                  {retainError}
                 </span>
               )}
             </div>
