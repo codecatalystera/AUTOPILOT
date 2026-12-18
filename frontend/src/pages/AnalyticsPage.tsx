@@ -73,15 +73,16 @@ function CoverageTooltip({
 }
 
 export function AnalyticsPage() {
-  const { bugs, testRuns, memories, confirmedTasks, navigate } = useWorkspace();
+  const { bugs, testRuns, memories, confirmedTasks, navigate, currentUser, activeProject } = useWorkspace();
   const [emptyPreview, setEmptyPreview] = useState(false);
   const [coverageView, setCoverageView] = useState<"coverage" | "executions">("coverage");
+  const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
 
   const liveSuccessRate = useMemo(() => {
-    const passed = 127 + testRuns.filter((r) => r.status === "Passed").length;
-    const failed = 18 + testRuns.filter((r) => r.status === "Failed").length;
+    const passed = (isDemoWorkspace ? 127 : 0) + testRuns.filter((r) => r.status === "Passed").length;
+    const failed = (isDemoWorkspace ? 18 : 0) + testRuns.filter((r) => r.status === "Failed").length;
     return ((passed / Math.max(1, passed + failed)) * 100).toFixed(1);
-  }, [testRuns]);
+  }, [testRuns, isDemoWorkspace]);
 
   const coverageBreakdown = useMemo<CoverageDatum[]>(() => {
     const unitRuns = testRuns.filter((r) => r.type === "Source Code");
