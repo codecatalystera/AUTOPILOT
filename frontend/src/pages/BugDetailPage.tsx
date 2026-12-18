@@ -36,6 +36,8 @@ export function BugDetailPage() {
 
   useEffect(() => {
     setRetainedNotice(null);
+    setRetainError(null);
+    setRetainingMemory(false);
     setEditOpen(false);
   }, [bug?.id]);
 
