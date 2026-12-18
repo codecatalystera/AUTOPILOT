@@ -454,10 +454,6 @@ export function registerAuthRoutes(
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 
-      onBroadcastEvent?.({
-        type: "user:supabase-login",
-        payload: { userId: userRow.id, createdAt: now },
-      });
       return res.json({
         token: session.rawToken,
         expiresAt: session.expiresAt,
