@@ -413,11 +413,11 @@ export function AiTestingPage() {
         if (abortReasonRef.current === "timeout") {
           setExecState("Timeout");
           setDurationLabel("30.00s");
-          setApiErrorDetail("Backend request exceeded 30.00s timeout and was aborted.");
+          setApiErrorDetail("AI review request exceeded 30.00s and was aborted.");
         } else {
           setExecState("Empty");
           setDurationLabel("—");
-          setApiErrorDetail("Run stopped by developer. Adjust code or target and run again.");
+          setApiErrorDetail("AI review stopped by developer. Adjust code or target and try again.");
         }
         return;
       }
@@ -614,7 +614,7 @@ export function AiTestingPage() {
         title: apiErrorDetail ? "AI Review Stopped" : "No AI Review Yet",
         desc:
           apiErrorDetail ||
-          "Paste code, select language and test target, optionally add an error log, and click Run tests and diagnose.",
+          "Paste code, select language and test target, optionally add an error log, and click Run AI Review.",
       };
     }
     if (execState === "InvalidInput") {
@@ -630,7 +630,7 @@ export function AiTestingPage() {
         title: "AI Review Timeout (30.00s)",
         desc:
           apiErrorDetail ||
-          "Execution did not finish within the 30s timeout window. Narrow the test target and retry.",
+          "AI review did not finish within the 30s timeout window. Narrow the target and retry.",
       };
     }
     if (execState === "Disconnected") {
@@ -1007,12 +1007,12 @@ export function AiTestingPage() {
           </div>
         </section>
 
-        {/* Right Column: Execution Progress & Test Result Panel */}
+        {/* Right Column: AI Review & Findings */}
         <section className="xl:col-span-5 flex flex-col gap-gutter-lg">
-          {/* Execution Progress Card */}
+          {/* AI Review Status */}
           <article className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between gap-gutter-sm">
-              <h3 className="font-title text-title-lg text-on-surface">Execution Status</h3>
+              <h3 className="font-title text-title-lg text-on-surface">AI Review Status</h3>
               <div className="flex items-center gap-gutter-xs">
                 {execState === "Running" && (
                   <button
@@ -1021,7 +1021,7 @@ export function AiTestingPage() {
                     className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded bg-surface border border-error text-error hover:bg-surface-elevated transition-colors duration-state-change"
                   >
                     <Square className="w-3 h-3" aria-hidden="true" />
-                    <span className="font-label text-label-sm">Stop Run</span>
+                    <span className="font-label text-label-sm">Stop Review</span>
                   </button>
                 )}
                 <span
@@ -1104,12 +1104,12 @@ export function AiTestingPage() {
             </div>
           </article>
 
-          {/* Test Result Panel */}
+          {/* AI Review Findings */}
           <article className="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
             <header className="flex items-center justify-between pb-gutter-sm border-b border-outline">
               <div>
                 <h3 className="font-title text-title-lg text-on-surface">
-                  Test Findings &amp; Suggested Fix
+                  AI Review Findings &amp; Suggested Fix
                 </h3>
                 <p className="font-body text-body-sm text-text-secondary">
                   AI static-review findings, unverified suggestions, and Hindsight metadata
