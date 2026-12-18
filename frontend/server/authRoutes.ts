@@ -256,8 +256,15 @@ export function registerAuthRoutes(
   // Restore current session from cookie or Bearer header
   app.get("/api/auth/session", (req, res) => {
     const auth = getAuthFromRequest(req);
-    if (!auth) {
-      return res.json({ authenticated: false, user: null, isAdminSession: false, expiresAt: null });
+    if (!auth || !auth.user.email_verified) {
+      res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTS);
+      return res.json({
+        authenticated: false,
+        user: null,
+        isAdminSession: false,
+        expiresAt: null,
+        code: auth ? "EMAIL_VERIFICATION_REQUIRED" : "UNAUTHORIZED",
+      });
     }
     return res.json({
       authenticated: true,
