@@ -396,7 +396,10 @@ export interface PersistedAuthState {
   totpSecret: string;
 }
 
-export const TEAM_COLOR_RECORD = hashSecret("electric blue");
+const configuredTeamColorAnswer = process.env["ADMIN_TEAM_COLOR_ANSWER"]?.trim();
+export const TEAM_COLOR_RECORD = configuredTeamColorAnswer
+  ? hashSecret(normalizeColorAnswer(configuredTeamColorAnswer))
+  : null;
 
 function loadOrInitAuthState(): PersistedAuthState {
   const envTeamCode =
