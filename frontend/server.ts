@@ -7,7 +7,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
-import { getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
+import { checkRateLimit, getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
 import { recordAiRequestLog } from "./server/db.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -268,7 +268,12 @@ async function startServer() {
   );
   registerAdminRoutes(app, () => wsClients.size);
 
-  app.post("/api/ai/agent", async (req, res) => {
+  app.post("/api/ai/agent", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/ai/agent", 30)) {
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
     const model = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
@@ -373,7 +378,12 @@ async function startServer() {
     }
   });
 
-  app.post("/api/ai/diagnose", async (req, res) => {
+  app.post("/api/ai/diagnose", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/ai/diagnose", 30)) {
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
     const model = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
@@ -489,7 +499,12 @@ async function startServer() {
     }
   });
 
-  app.post("/api/ai/generate-tests", async (req, res) => {
+  app.post("/api/ai/generate-tests", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/ai/generate-tests", 30)) {
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
     const model = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
@@ -590,7 +605,12 @@ async function startServer() {
     }
   });
 
-  app.post("/api/ai/root-cause", async (req, res) => {
+  app.post("/api/ai/root-cause", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/ai/root-cause", 30)) {
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
     const model = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
@@ -669,7 +689,12 @@ async function startServer() {
     }
   });
 
-  app.post("/api/ai/transcribe", async (req, res) => {
+  app.post("/api/ai/transcribe", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/ai/transcribe", 8)) {
+      return res.status(429).json({ error: "Too many AI requests. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
     const startedAt = performance.now();
     const auth = getAuthFromRequest(req);
     const model = "whisper-large-v3-turbo";

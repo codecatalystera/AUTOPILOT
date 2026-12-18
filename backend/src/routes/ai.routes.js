@@ -1,4 +1,5 @@
 import { Router } from "express";
+import crypto from "node:crypto";
 import { getGroqClient, GROQ_MODEL } from "../config/groq.js";
 import {
   getHindsightBankId,
@@ -6,6 +7,21 @@ import {
 } from "../config/hindsight.js";
 
 const router = Router();
+
+function requireInternalToken(req, res, next) {
+  const expected = process.env.AUTOPILOT_INTERNAL_API_KEY || "";
+  const supplied = req.get("x-autopilot-internal-key") || "";
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (
+    !expected ||
+    expectedBuffer.length !== suppliedBuffer.length ||
+    !crypto.timingSafeEqual(expectedBuffer, suppliedBuffer)
+  ) {
+    return res.status(401).json({ success: false, message: "Unauthorized internal request" });
+  }
+  next();
+}
 
 function buildMemoryContext(memories) {
   if (!Array.isArray(memories) || memories.length === 0) return "";
@@ -21,7 +37,7 @@ function buildMemoryContext(memories) {
     : "";
 }
 
-router.post("/analyze", async (req, res, next) => {
+router.post("/analyze", requireInternalToken, async (req, res, next) => {
   try {
     const { scenario } = req.body ?? {};
 

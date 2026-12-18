@@ -54,7 +54,7 @@ const STATE_COOKIE_OPTS = {
 
 const attemptWindows = new Map<string, { count: number; resetAt: number }>();
 
-function checkRateLimit(req: express.Request, bucket: string, max = 30): boolean {
+export function checkRateLimit(req: express.Request, bucket: string, max = 30): boolean {
   const key = `${req.ip || "local"}::${bucket}`;
   const now = Date.now();
   const entry = attemptWindows.get(key);
@@ -96,7 +96,7 @@ export function enforceCookieMutationOrigin(
   return true;
 }
 
-export function requireAuth(
+export function requireAuthenticatedSession(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction
@@ -110,6 +110,23 @@ export function requireAuth(
   next();
 }
 
+export function requireAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  return requireAuthenticatedSession(req, res, () => {
+    const auth = (req as express.Request & { auth: AuthenticatedContext }).auth;
+    if (!auth.user.email_verified) {
+      return res.status(403).json({
+        error: "Verify your email before accessing the workspace.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
+      });
+    }
+    next();
+  });
+}
+
 export function requireVerifiedAdmin(
   req: express.Request,
   res: express.Response,
@@ -119,6 +136,12 @@ export function requireVerifiedAdmin(
   const auth = getAuthFromRequest(req);
   if (!auth) {
     return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+  }
+  if (!auth.user.email_verified) {
+    return res.status(403).json({
+      error: "Verify your email before accessing administrator resources.",
+      code: "EMAIL_VERIFICATION_REQUIRED",
+    });
   }
   if (!auth.isAdminSession || auth.user.role !== "admin" || !auth.adminTier) {
     return res.status(403).json({
@@ -233,8 +256,15 @@ export function registerAuthRoutes(
   // Restore current session from cookie or Bearer header
   app.get("/api/auth/session", (req, res) => {
     const auth = getAuthFromRequest(req);
-    if (!auth) {
-      return res.json({ authenticated: false, user: null, isAdminSession: false, expiresAt: null });
+    if (!auth || !auth.user.email_verified) {
+      res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTS);
+      return res.json({
+        authenticated: false,
+        user: null,
+        isAdminSession: false,
+        expiresAt: null,
+        code: auth ? "EMAIL_VERIFICATION_REQUIRED" : "UNAUTHORIZED",
+      });
     }
     return res.json({
       authenticated: true,
@@ -442,30 +472,14 @@ export function registerAuthRoutes(
     });
 
     const userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as unknown as DbUserRow;
-    const session = createUserSession({
-      userId,
-      isAdminSession: false,
-      adminTier: null,
-      verifiedVia: "email",
-      ipAddress: req.ip || "",
-      userAgent: String(req.headers["user-agent"] || ""),
-    });
-
-    res.cookie(SESSION_COOKIE_NAME, session.rawToken, {
-      ...SESSION_COOKIE_OPTS,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
     onBroadcastEvent?.({
       type: "user:registered",
       payload: { provider: "email", createdAt: now },
     });
 
     return res.status(201).json({
-      token: session.rawToken,
-      expiresAt: session.expiresAt,
       user: toSafeUserDTO(userRow, "email"),
-      isAdminSession: false,
+      verificationRequired: true,
       emailVerificationSent: emailResult.sent,
       emailDeliveryError: emailResult.sent ? null : emailResult.reason,
     });
@@ -504,6 +518,13 @@ export function registerAuthRoutes(
       return res.status(401).json({
         error: "Invalid email or password.",
         code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (!userRow.email_verified) {
+      return res.status(403).json({
+        error: "Verify your email before signing in. You can request a new verification email below.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
       });
     }
 
@@ -587,11 +608,27 @@ export function registerAuthRoutes(
   });
 
   // Resend verification email (authenticated)
-  app.post("/api/auth/verify-email/resend", requireAuth, async (req, res) => {
-    const auth = (req as express.Request & { auth: AuthenticatedContext }).auth;
-    if (auth.user.email_verified) {
-      return res.json({ alreadyVerified: true });
+  app.post("/api/auth/verify-email/resend", async (req, res) => {
+    if (!enforceCookieMutationOrigin(req, res)) return;
+    if (!checkRateLimit(req, "verify-email-resend", 5)) {
+      return res.status(429).json({ sent: false, error: "Too many verification requests. Please wait and try again.", code: "RATE_LIMITED" });
     }
+
+    const auth = getAuthFromRequest(req);
+    const requestedEmail = typeof req.body?.email === "string" ? req.body.email : "";
+    const normalizedEmail = normalizeEmail(auth?.user.email || requestedEmail);
+    if (!normalizedEmail || !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ sent: false, error: "A valid email address is required.", code: "INVALID_EMAIL" });
+    }
+
+    const userRow = db.prepare("SELECT id, email, email_verified FROM users WHERE email = ?")
+      .get(normalizedEmail) as { id: string; email: string; email_verified: number } | undefined;
+
+    // Do not disclose whether an email address has an account.
+    if (!userRow || userRow.email_verified) {
+      return res.json({ sent: true, alreadyVerified: Boolean(userRow?.email_verified) });
+    }
+
     const rawToken = crypto.randomBytes(24).toString("hex");
     const now = new Date().toISOString();
     db.prepare(
@@ -599,7 +636,7 @@ export function registerAuthRoutes(
        VALUES (?, ?, ?, ?, NULL, ?)`
     ).run(
       crypto.randomUUID(),
-      auth.user.id,
+      userRow.id,
       sha256Hex(rawToken),
       new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       now
@@ -607,7 +644,7 @@ export function registerAuthRoutes(
 
     const verifyUrl = `${getRedirectUri("/")}#/verify-email?token=${rawToken}`;
     const emailResult = await sendTransactionalEmail({
-      to: auth.user.email,
+      to: userRow.email,
       subject: "Verify your AUTOPILOT QA email",
       html: `<p>Click to verify your email: <a href="${verifyUrl}">${verifyUrl}</a></p>`,
     });
@@ -620,7 +657,6 @@ export function registerAuthRoutes(
         requiredEnv: ["RESEND_API_KEY", "EMAIL_FROM"],
       });
     }
-
     return res.json({ sent: true });
   });
 
@@ -762,6 +798,14 @@ export function registerAuthRoutes(
         verified: false,
         error: "Team code access is only available for the verified team admin email.",
         code: "FORBIDDEN",
+      });
+    }
+    if (!TEAM_COLOR_RECORD) {
+      return res.status(503).json({
+        verified: false,
+        error: "The team color gate is not configured. Use Google Authenticator or configure ADMIN_TEAM_COLOR_ANSWER.",
+        code: "TEAM_COLOR_GATE_NOT_CONFIGURED",
+        requiredEnv: ["ADMIN_TEAM_COLOR_ANSWER"],
       });
     }
     const normalizedColor = normalizeColorAnswer(colorAnswer || "");
@@ -1458,6 +1502,15 @@ export function registerAuthRoutes(
       );
     }
 
+    if (!userRow.email_verified) {
+      params.res.status(403).type("html").send(
+        renderOAuthCallbackHtml(false, {
+          errorMessage: "This email address is not verified with the identity provider. Verify the address or use the email verification link before signing in.",
+        })
+      );
+      return;
+    }
+
     // Security requirement: NEVER grant admin privileges simply by logging in via Google/GitHub
     const session = createUserSession({
       userId: userRow.id,
@@ -1998,7 +2051,7 @@ export function registerAuthRoutes(
   // REAL FEEDBACK & HINDSIGHT TELEMETRY INGESTION (For Real Admin Metrics)
   // =========================================================================
 
-  app.post("/api/feedback", (req, res) => {
+  app.post("/api/feedback", requireAuth, (req, res) => {
     if (!enforceCookieMutationOrigin(req, res)) return;
     const auth = getAuthFromRequest(req);
     const { rating, category, message } = req.body as {
@@ -2039,7 +2092,7 @@ export function registerAuthRoutes(
     return res.status(201).json({ id, submitted: true });
   });
 
-  app.post("/api/hindsight/record", (req, res) => {
+  app.post("/api/hindsight/record", requireAuth, (req, res) => {
     if (!enforceCookieMutationOrigin(req, res)) return;
     const auth = getAuthFromRequest(req);
     const { operation, status, latencyMs, projectId, memoryId, errorMessage, metadata } =

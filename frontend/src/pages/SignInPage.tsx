@@ -98,6 +98,7 @@ export function SignInPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
 
   const popupRef = useRef<Window | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -298,8 +299,12 @@ export function SignInPage() {
         user?: ServerUserPayload;
         isAdminSession?: boolean;
         error?: string;
+        code?: string;
       };
       if (!res.ok || !data.user || !data.token) {
+        if (data.code === "EMAIL_VERIFICATION_REQUIRED") {
+          setVerificationPendingEmail(trimmedEmail);
+        }
         setErrorMsg(data.error || "Sign-in failed.");
         return;
       }
@@ -326,7 +331,6 @@ export function SignInPage() {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setErrorMsg("Enter a valid email address.");
       return;
@@ -335,7 +339,6 @@ export function SignInPage() {
       setErrorMsg("Password must be at least 8 characters and include a letter and a number.");
       return;
     }
-
     setSubmitting(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -351,26 +354,59 @@ export function SignInPage() {
         }),
       });
       const data = (await res.json()) as {
-        token?: string;
-        expiresAt?: string;
         user?: ServerUserPayload;
+        verificationRequired?: boolean;
         emailVerificationSent?: boolean;
-        emailDeliveryError?: string;
+        emailDeliveryError?: string | null;
         error?: string;
       };
-      if (!res.ok || !data.user || !data.token) {
+      if (!res.ok || !data.user || !data.verificationRequired) {
         setErrorMsg(data.error || "Registration failed.");
         return;
       }
-      const mapped = mapServerUserToAdminUser(data.user, false);
+      setVerificationPendingEmail(trimmedEmail);
+      setMode("signin");
+      setPassword("");
+      if (data.emailVerificationSent) {
+        setSuccessMsg("Account created. Verify your email from the link we sent before signing in.");
+      } else {
+        setErrorMsg(
+          "Account created, but the verification email could not be sent. " +
+          (data.emailDeliveryError || "Check the email provider configuration, then resend the verification email.")
+        );
+      }
+    } catch {
+      setErrorMsg("Authentication server is unreachable.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const targetEmail = verificationPendingEmail || trimmedEmail;
+    if (!targetEmail) {
+      setErrorMsg("Enter the email address used to create your account.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await fetch("/api/auth/verify-email/resend", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not resend the verification email.");
+        return;
+      }
       setSuccessMsg(
-        data.emailVerificationSent
-          ? "Account created! Check your inbox to verify your email."
-          : "Account created! Opening workspace..."
-      );
-      window.setTimeout(
-        () => signInWithToken(mapped, data.token || null, "ai-testing", data.expiresAt),
-        260
+        data.alreadyVerified
+          ? "This email is already verified. You can sign in."
+          : "If this address has an unverified account, a verification email has been sent."
       );
     } catch {
       setErrorMsg("Authentication server is unreachable.");
@@ -642,6 +678,16 @@ export function SignInPage() {
               <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" aria-hidden="true" />
               <span className="font-body text-body-sm text-on-surface">{successMsg}</span>
             </div>
+          )}
+          {verificationPendingEmail && (
+            <button
+              type="button"
+              onClick={() => void handleResendVerification()}
+              disabled={submitting}
+              className="self-start px-gutter-md py-gutter-xs rounded border border-outline text-secondary hover:opacity-90 disabled:opacity-60 font-label text-label-md"
+            >
+              Resend verification email to {verificationPendingEmail}
+            </button>
           )}
 
           {providerSetupHelp && (
