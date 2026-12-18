@@ -1271,7 +1271,7 @@ export function AiTestingPage() {
                   </span>
                 </div>
 
-                {/* Confirm & Save Verified Fix */}
+                {/* Save AI Finding to Hindsight */}
                 <div className="p-gutter-sm rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
@@ -1279,9 +1279,7 @@ export function AiTestingPage() {
                         Save AI Finding to Hindsight
                       </span>
                       <span className="font-body text-body-sm text-text-secondary">
-                        {execState === "Analyzed"
-                          ? "This AI finding is unverified and will be retained as a developer observation."
-                          : "This AI finding is unverified and will be retained as a developer observation."}
+                        This AI finding is unverified and will be retained as a developer observation.
                       </span>
                     </div>
                     <button
@@ -1289,7 +1287,7 @@ export function AiTestingPage() {
                       disabled={execState !== "Analyzed" && execState !== "PotentialIssues"}
                       onClick={handleSaveFindingToHindsight}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        execState === "Analyzed"
+                        execState === "Analyzed" || execState === "PotentialIssues"
                           ? "bg-primary text-on-primary hover:opacity-90"
                           : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
                       }`}
@@ -1303,8 +1301,8 @@ export function AiTestingPage() {
                   {rememberNotice && (
                     <p role="status" className="font-mono text-mono-sm text-warning">
                       {rememberNotice.duplicate
-                        ? `Duplicate skipped (${rememberNotice.memId}). `
-                        : `Confirmed locally (${rememberNotice.memId}). `}
+                        ? `Duplicate retained in Hindsight (${rememberNotice.memId}). `
+                        : `Saved to Hindsight (${rememberNotice.memId}). `}
                       {rememberNotice.backendError}
                     </p>
                   )}
