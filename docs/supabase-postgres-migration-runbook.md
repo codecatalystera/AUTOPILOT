@@ -2,7 +2,7 @@
 
 ## Status
 
-This branch contains the initial PostgreSQL schema foundation only. It does **not** yet switch the application from SQLite to PostgreSQL. Do not merge or deploy as a completed persistence migration.
+This branch contains the PostgreSQL schema, server-side pool foundation, and a guarded one-time SQLite data migration utility. The application still uses SQLite for request handling; it has **not** switched to PostgreSQL. Do not merge or deploy as a completed persistence migration.
 
 Supabase project: `ifsgjstixurnufnektwt` (Mumbai / ap-south-1).
 
@@ -44,13 +44,13 @@ Supabase's current connection guidance:
 
 ## Required implementation sequence
 
-1. Add a pinned PostgreSQL driver and update the lockfile using the package manager.
-2. Implement a server-only connection pool with SSL, bounded pool size, startup validation, graceful shutdown, and health checks.
+1. Keep the PostgreSQL driver and lockfile synchronized with the package manager.
+2. Complete the server-only connection pool with SSL configuration appropriate to the Supabase pooler, bounded pool size, startup validation, graceful shutdown, and health checks.
 3. Introduce typed repository functions for each domain. Use parameterized SQL; never interpolate user input into SQL.
 4. Convert every SQLite call site. Preserve transaction boundaries, uniqueness constraints, case-insensitive email lookup, timestamps, and SQLite boolean/integer semantics.
 5. Move admin auth state from local JSON to durable PostgreSQL storage or explicitly retain stable secret-backed environment configuration. Do not silently regenerate TOTP material on restart.
 6. Add tests for registration, email verification, login, cookie restoration after process restart, session expiry/revocation, OAuth linking, admin authorization, feedback, audit logging, and telemetry.
-7. Add a one-time, idempotent migration utility for any existing SQLite records. Preserve password hashes and encrypted OAuth tokens; require the same stable encryption key. Do not print secrets or token material.
+7. Review and test the guarded one-time migration utility before running it. It requires an empty PostgreSQL destination and refuses to overwrite existing records. Preserve password hashes, encrypted OAuth tokens, team-code hash, and TOTP secret. Require the same stable encryption key. Do not print secrets or token material.
 8. Deploy to a staging service with a separate database or isolated schema. Verify health and functional flows before switching production.
 9. Keep a rollback path. Do not delete or overwrite the old SQLite database until the PostgreSQL cutover has been verified and a backup exists.
 
