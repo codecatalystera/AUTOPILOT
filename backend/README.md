@@ -32,7 +32,7 @@ npm run dev
 npm test
 ```
 
-The API starts at `http://localhost:5000` by default.
+The API starts at `http://localhost:5000` by default. Except for `GET /api/health`, API routes require the `x-autopilot-internal-key` header to match `AUTOPILOT_INTERNAL_API_KEY`.
 
 ## Endpoints
 
@@ -45,6 +45,8 @@ Returns the backend health status.
 ### AI scenario analysis (Groq)
 
 `POST /api/ai/analyze`
+
+Every request must include `x-autopilot-internal-key: <AUTOPILOT_INTERNAL_API_KEY>`.
 
 Request:
 
@@ -97,12 +99,12 @@ Generate an answer grounded in the bank:
 }
 ```
 
-All Hindsight calls are server-side. The bank ID is configured on the server and is not client-selectable. Initialize the bank before retain, recall, or reflect operations. Set `HINDSIGHT_AUTO_MEMORY=true` to enable best-effort recall before AI analysis and retention of generated analyses. If Hindsight is unavailable, Groq analysis continues without memory. Only enable this after confirming that scenarios do not contain secrets or sensitive data.
+Every Hindsight endpoint requires the `x-autopilot-internal-key` header. All Hindsight calls are server-side. The bank ID is configured on the server and is not client-selectable. Initialize the bank before retain, recall, or reflect operations. Set `HINDSIGHT_AUTO_MEMORY=true` to enable best-effort recall before AI analysis and retention of generated analyses. If Hindsight is unavailable, Groq analysis continues without memory. Only enable this after confirming that scenarios do not contain secrets or sensitive data.
 
 ## Security and operational notes
 
 - Keep `.env` out of Git; `.gitignore` excludes dotenv files while allowing `.env.example`.
-- Use HTTPS and an authenticated application layer before exposing these endpoints publicly.
-- Add user/tenant authorization before introducing per-user memory banks.
+- Only `GET /api/health` is intended to be publicly reachable. All AI and Hindsight operations require the server-to-server internal API key.
+- Keep `AUTOPILOT_INTERNAL_API_KEY` secret and configure the same value on the frontend and backend services. Rotate it if it is exposed.
+- The internal key authenticates the frontend service; it does not replace user-level authorization. Per-user memory isolation is enforced by the workspace routes and must be preserved.
 - Do not store passwords, API keys, session tokens, or other secrets in retained memories.
-- Configure rate limiting and request logging at the deployment boundary before public production use.
