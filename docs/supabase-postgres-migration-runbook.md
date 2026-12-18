@@ -105,3 +105,15 @@ Do not introduce a partial adapter that makes synchronous functions return promi
 | `frontend/server.ts` | 885 | 0 direct | HTTP entry point; imports session lookup and synchronous AI telemetry writer, and calls them in request handlers |
 
 The inventory was based on the complete directory listing and complete source contents on `feat/supabase-postgres-persistence`. No additional source modules exist under `frontend/server/` in that branch at the time of this audit.
+
+
+### Express route conversion inventory (18 December 2026)
+
+A route-by-route scan found 31 routes in `authRoutes.ts` and 14 in `adminRoutes.ts`.
+
+- In `authRoutes.ts`, 8 routes already declare an async handler and 23 use synchronous handlers. Many synchronous handlers perform multiple SQL operations. All database-dependent handlers must be audited individually; routes that currently have no direct SQL may still depend on the session middleware.
+- In `adminRoutes.ts`, only 1 of 14 routes is async today (the health endpoint); the other 13 are synchronous. The overview endpoint alone contains 20 SQL call sites.
+- The Express entry point's `requireAuth` middleware and `getAuthFromRequest` helper currently rely on synchronous session resolution. Converting the database driver requires converting this middleware and all call sites, including AI endpoints that call `getAuthFromRequest` directly.
+- The current telemetry write helpers (`recordAiRequestLog`, `recordHindsightEvent`, and `recordAuditLog`) are synchronous and are called from request paths. Their callers must await durable writes or deliberately handle failures without creating unhandled promise rejections.
+
+This route inventory is a conversion checklist, not a claim that the handlers have been refactored. No application source has been changed in this audit step.
