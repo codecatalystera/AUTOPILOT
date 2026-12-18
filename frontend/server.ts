@@ -431,7 +431,7 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are a senior QA & reliability engineer. Analyze code, error traces, and scenarios accurately. If the code clearly fixes the error (e.g., uses an atomic lock, proper validation, or has no error log and clean logic), report status 'Passed'; otherwise report 'Failed' with the exact file/line, likely root cause, and a concise code fix.",
+          "You are a senior QA & reliability engineer. Analyze code, error traces, and scenarios accurately. Do not claim that tests passed or failed and do not claim that code was executed. Assess only whether this static review identified a potential issue. Return assessment 'No obvious issue' when none is apparent, or 'Potential issue' when a risk or defect is identified, with the exact file/line, likely root cause, and a concise code fix.",
         input: prompt,
         store: false,
         response_format: {
@@ -440,7 +440,7 @@ async function startServer() {
           schema: {
             type: "object",
             properties: {
-              status: { type: "string", enum: ["Passed", "Failed"] },
+              assessment: { type: "string", enum: ["No obvious issue", "Potential issue"] },
               testId: { type: "string" },
               findingTitle: { type: "string" },
               fileLine: { type: "string" },
@@ -451,7 +451,7 @@ async function startServer() {
               issuesCount: { type: "integer" },
             },
             required: [
-              "status",
+              "assessment",
               "testId",
               "findingTitle",
               "fileLine",
