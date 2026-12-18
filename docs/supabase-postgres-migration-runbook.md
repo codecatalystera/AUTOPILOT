@@ -63,3 +63,31 @@ Supabase's current connection guidance:
 - Backend database credentials never appear in built frontend assets or logs.
 - TypeScript, lint, backend tests, migration tests, and staging smoke tests pass.
 - The live Render service is not switched until the above criteria are met.
+
+## Source audit (18 December 2026)
+
+The first implementation audit inspected the current branch versions of:
+- `frontend/server/db.ts` (761 lines)
+- `frontend/server/authRoutes.ts` (2,132 lines)
+- `frontend/server/adminRoutes.ts` (1,025 lines)
+
+The three files contain **134 synchronous `db.prepare(...)` call sites** in total:
+- database module: 16
+- authentication/OAuth/feedback/Hindsight routes: 59
+- admin/reporting routes: 59
+
+This count is a lower bound for the whole server: other server modules still need to be inventoried before the SQLite dependency can be removed. The database module itself also performs schema creation and admin seeding during module import, so startup must become an explicit awaited initialization step before the HTTP listener starts.
+
+### Migration hazards confirmed in source
+
+- Authentication middleware currently resolves sessions synchronously. It must become async-aware and propagate database errors without accidentally treating infrastructure failures as unauthenticated users.
+- Session creation, session lookup/last-active update, user lookup, OAuth account linking, token verification/reset consumption, and admin TOTP reads/writes must preserve their existing atomicity and expiry semantics.
+- Route handlers in both route modules use synchronous database reads/writes inside Express callbacks. They must be converted end-to-end; wrapping only the driver or changing `?` placeholders to `$1` would leave broken behavior.
+- The current primary admin TOTP secret and team-code hash are loaded from `.autopilot-auth.json`. The primary TOTP secret is not currently read from `admin_totp_secrets`; migration must explicitly preserve the existing secret and team-code hash or use stable secret-backed configuration. Generating a replacement on startup would lock out administrators.
+- The encryption key for stored OAuth/GitHub tokens is derived from `AUTH_SESSION_SECRET`. That secret must remain identical across the cutover or previously encrypted tokens cannot be decrypted.
+- The schema has both SQLite-era integer boolean fields and PostgreSQL boolean columns/types to reconcile. Repository mappers must normalize PostgreSQL return values to the existing DTO expectations.
+- Admin/reporting SQL uses SQLite-specific constructs such as `substr(...)`, positional `?` parameters, and SQLite result metadata (`changes`). These need deliberate PostgreSQL equivalents and route-level tests.
+
+### Safe implementation gate
+
+Do not introduce a partial adapter that makes synchronous functions return promises, and do not switch the production service to PostgreSQL until the complete call-site inventory, async conversion, transaction review, test suite, and staging verification are complete. The current branch remains schema + runbook only; no application persistence code or Render environment has been changed by this audit.
