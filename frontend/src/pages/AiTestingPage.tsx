@@ -488,10 +488,10 @@ export function AiTestingPage() {
     }
     const created = addBug({
       title: testName.trim() || finding.findingTitle,
-      description: finding.likelyCause,
-      severity: "High",
+      description: `AI-suggested finding — not yet confirmed by execution. ${finding.likelyCause}`,
+      severity: "Medium",
       status: "Open",
-      priority: "P1",
+      priority: "P2",
       relatedTest: finding.testId,
       stepsToReproduce: [
         `Inspect ${finding.fileLine}`,
@@ -506,20 +506,20 @@ export function AiTestingPage() {
     setDraftedBugId(created.id);
   };
 
-  const handleRememberVerifiedFix = async () => {
-    if (execState !== "Passed") return;
+  const handleSaveFindingToHindsight = async () => {
+    if (execState !== "Analyzed" && execState !== "PotentialIssues") return;
     try {
       const res = await confirmSaveMemory({
         origin: "AI Testing Diagnostics",
-        title: `Verified: ${testName.trim() || "Stripe webhook SETNX regression check"}`,
+        title: `AI finding: ${testName.trim() || "Code review"}`,
         body: finding.likelyCause,
-        category: "Successful fixes",
+        category: "Developer observations",
         fix: finding.suggestedFix,
-        source: `${finding.testId} · Verified Rerun`,
+        source: `${finding.testId} · AI Static Review`,
         test: finding.testId,
         bug: draftedBugId || "QA-104",
         relevance: "98%",
-        verifiedByPassingRun: true,
+        verifiedByPassingRun: false,
       });
       setRememberNotice({
         memId: res.memory.memId,
@@ -1149,13 +1149,13 @@ export function AiTestingPage() {
                     <span className="font-title text-title-md text-on-surface">{finding.findingTitle}</span>
                     <span
                       className={`px-gutter-sm py-0.5 rounded-full bg-surface border shrink-0 ${
-                        execState === "Passed"
+                        execState === "Analyzed"
                           ? "border-success text-success"
                           : "border-error text-error"
                       }`}
                     >
                       <span className="font-label text-label-md">
-                        {execState === "Passed" ? "Passed" : "Failed"}
+                        {execState === "Analyzed" ? "AI Review Complete" : "Potential Issue"}
                       </span>
                     </span>
                   </div>
@@ -1166,17 +1166,17 @@ export function AiTestingPage() {
                   <div className="flex flex-wrap items-center justify-between gap-gutter-xs pt-gutter-xs border-t border-outline">
                     <span
                       className={`inline-flex items-center gap-1 font-mono text-mono-sm ${
-                        execState === "Passed" ? "text-success" : "text-warning"
+                        execState === "Analyzed" ? "text-success" : "text-warning"
                       }`}
                     >
-                      {execState === "Passed" ? (
+                      {execState === "Analyzed" ? (
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       ) : (
                         <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       <span>
-                        {execState === "Passed"
-                          ? "Verified by Passed Test Run"
+                        {execState === "Analyzed"
+                          ? "AI review only — not execution verified"
                           : "Suggested Fix Unverified (rerun pass required)"}
                       </span>
                     </span>
@@ -1197,7 +1197,7 @@ export function AiTestingPage() {
                 <div className="p-gutter-md rounded bg-surface-elevated border border-secondary flex flex-col gap-gutter-sm">
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <span className="font-label text-label-md text-on-surface">
-                      {execState === "Passed"
+                      {execState === "Analyzed"
                         ? "Verified Fix"
                         : "Suggested Fix (Unverified)"}
                     </span>
@@ -1234,7 +1234,7 @@ export function AiTestingPage() {
                       className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span className="font-label text-label-md">Rerun Tests</span>
+                      <span className="font-label text-label-md">Run AI Review</span>
                     </button>
                   </div>
                 </div>
@@ -1278,27 +1278,27 @@ export function AiTestingPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
                       <span className="font-label text-label-md text-on-surface">
-                        Confirm &amp; Save Verified Fix to Hindsight
+                        Save AI Finding to Hindsight
                       </span>
                       <span className="font-body text-body-sm text-text-secondary">
-                        {execState === "Passed"
-                          ? "Passed run confirmed. Click to confirm saving this verified fix."
-                          : "Blocked: a fix cannot be marked verified until a test run passes."}
+                        {execState === "Analyzed"
+                          ? "This AI finding is unverified and will be retained as a developer observation."
+                          : "This AI finding is unverified and will be retained as a developer observation."}
                       </span>
                     </div>
                     <button
                       type="button"
-                      disabled={execState !== "Passed"}
-                      onClick={handleRememberVerifiedFix}
+                      disabled={execState !== "Analyzed" && execState !== "PotentialIssues"}
+                      onClick={handleSaveFindingToHindsight}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        execState === "Passed"
+                        execState === "Analyzed"
                           ? "bg-primary text-on-primary hover:opacity-90"
                           : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
                       }`}
                     >
                       <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span className="font-label text-label-md">
-                        {rememberNotice ? `Confirmed (${rememberNotice.memId})` : "Confirm Verified Fix"}
+                        {rememberNotice ? `Saved (${rememberNotice.memId})` : "Save AI Finding"}
                       </span>
                     </button>
                   </div>
