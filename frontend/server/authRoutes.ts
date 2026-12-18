@@ -54,7 +54,7 @@ const STATE_COOKIE_OPTS = {
 
 const attemptWindows = new Map<string, { count: number; resetAt: number }>();
 
-function checkRateLimit(req: express.Request, bucket: string, max = 30): boolean {
+export function checkRateLimit(req: express.Request, bucket: string, max = 30): boolean {
   const key = `${req.ip || "local"}::${bucket}`;
   const now = Date.now();
   const entry = attemptWindows.get(key);
