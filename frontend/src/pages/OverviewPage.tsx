@@ -1103,7 +1103,6 @@ export function OverviewPage() {
                         <span className="text-secondary">Required Backend Endpoints:</span>
                         <span>• {MISSING_BACKEND_CAPABILITIES.testRunner.endpoint}</span>
                         <span>• {MISSING_BACKEND_CAPABILITIES.hindsightSave.endpoint}</span>
-                        <span>• {MISSING_BACKEND_CAPABILITIES.hindsightRecall.endpoint}</span>
                       </div>
                     </div>
                   )}
