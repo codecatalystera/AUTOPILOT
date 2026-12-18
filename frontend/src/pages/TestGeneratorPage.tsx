@@ -198,6 +198,7 @@ export function TestGeneratorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: `${clean}\n\nActive Suite: ${suiteName}\nRequirement: ${prompt}`,
+          projectId: activeProject.id,
           memories: memories.slice(0, 5),
         }),
       });
@@ -209,7 +210,10 @@ export function TestGeneratorPage() {
       if (recalledIds.length > 0) {
         incrementRetrieval(clean.slice(0, 40), recalledIds.length, recalledIds);
       }
-      setAssistantReply(data.reply || "Analysis completed.");
+      if (typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error("The AI assistant returned an empty response.");
+      }
+      setAssistantReply(data.reply.trim());
       setCustomAssistantPrompt("");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to reach AI Assistant.";
@@ -234,7 +238,7 @@ export function TestGeneratorPage() {
   const workflowSteps = [
     { num: 1, label: "1. Requirement", dot: "bg-primary", border: "border-primary", page: null },
     { num: 2, label: "2. AI Generate", dot: "bg-secondary", border: "border-secondary", page: null },
-    { num: 3, label: "3. Execute", dot: "bg-running", border: "border-running", page: null },
+    { num: 3, label: "3. Execution Readiness", dot: "bg-running", border: "border-running", page: null },
     { num: 4, label: "4. Root Cause", dot: "bg-info", border: "border-info", page: "bug-intelligence" as const },
     { num: 5, label: "5. Bug Report", dot: "bg-error", border: "border-error", page: "bug-reports" as const },
     { num: 6, label: "6. Hindsight", dot: "bg-success", border: "border-success", page: "memory-center" as const },
