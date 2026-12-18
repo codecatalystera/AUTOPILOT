@@ -46,7 +46,7 @@ export function getAllowedWebSocketOrigins(options: {
     try {
       const parsed = new URL(candidate);
       if (
-        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        (parsed.protocol === "https:" || (!options.isProduction && parsed.protocol === "http:")) &&
         parsed.username === "" &&
         parsed.password === ""
       ) {
