@@ -220,6 +220,7 @@ export function AiTestingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: clean,
+          projectId: activeProject.id,
           code: includeEditorCode ? code : undefined,
           memories: memories.slice(0, 5),
         }),
