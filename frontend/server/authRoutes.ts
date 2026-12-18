@@ -96,7 +96,7 @@ export function enforceCookieMutationOrigin(
   return true;
 }
 
-export function requireAuth(
+export function requireAuthenticatedSession(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction
@@ -110,6 +110,23 @@ export function requireAuth(
   next();
 }
 
+export function requireAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  return requireAuthenticatedSession(req, res, () => {
+    const auth = (req as express.Request & { auth: AuthenticatedContext }).auth;
+    if (!auth.user.email_verified) {
+      return res.status(403).json({
+        error: "Verify your email before accessing the workspace.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
+      });
+    }
+    next();
+  });
+}
+
 export function requireVerifiedAdmin(
   req: express.Request,
   res: express.Response,
@@ -119,6 +136,12 @@ export function requireVerifiedAdmin(
   const auth = getAuthFromRequest(req);
   if (!auth) {
     return res.status(401).json({ error: "Authentication required.", code: "UNAUTHORIZED" });
+  }
+  if (!auth.user.email_verified) {
+    return res.status(403).json({
+      error: "Verify your email before accessing administrator resources.",
+      code: "EMAIL_VERIFICATION_REQUIRED",
+    });
   }
   if (!auth.isAdminSession || auth.user.role !== "admin" || !auth.adminTier) {
     return res.status(403).json({
@@ -442,30 +465,14 @@ export function registerAuthRoutes(
     });
 
     const userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as unknown as unknown as DbUserRow;
-    const session = createUserSession({
-      userId,
-      isAdminSession: false,
-      adminTier: null,
-      verifiedVia: "email",
-      ipAddress: req.ip || "",
-      userAgent: String(req.headers["user-agent"] || ""),
-    });
-
-    res.cookie(SESSION_COOKIE_NAME, session.rawToken, {
-      ...SESSION_COOKIE_OPTS,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
     onBroadcastEvent?.({
       type: "user:registered",
       payload: { provider: "email", createdAt: now },
     });
 
     return res.status(201).json({
-      token: session.rawToken,
-      expiresAt: session.expiresAt,
       user: toSafeUserDTO(userRow, "email"),
-      isAdminSession: false,
+      verificationRequired: true,
       emailVerificationSent: emailResult.sent,
       emailDeliveryError: emailResult.sent ? null : emailResult.reason,
     });
@@ -504,6 +511,13 @@ export function registerAuthRoutes(
       return res.status(401).json({
         error: "Invalid email or password.",
         code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (!userRow.email_verified) {
+      return res.status(403).json({
+        error: "Verify your email before signing in. You can request a new verification email below.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
       });
     }
 
