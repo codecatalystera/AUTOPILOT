@@ -387,7 +387,7 @@ export function TestGeneratorPage() {
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary text-on-secondary hover:opacity-90 disabled:opacity-50 transition-opacity duration-state-change"
               >
                 <Play className="w-4 h-4" aria-hidden="true" />
-                <span className="font-label text-label-md">Check Execution ({selectedCount})</span>
+                <span className="font-label text-label-md">Check Execution Readiness ({selectedCount})</span>
               </button>
             </header>
 
@@ -431,7 +431,7 @@ export function TestGeneratorPage() {
             <header className="px-gutter-lg py-gutter-md bg-surface-secondary border-b border-outline flex items-center justify-between">
               <div className="flex items-center gap-gutter-sm">
                 <Terminal className="w-4 h-4 text-secondary" aria-hidden="true" />
-                <h3 className="font-title text-title-md text-on-surface">Execution Console</h3>
+                <h3 className="font-title text-title-md text-on-surface">Execution Readiness</h3>
               </div>
               <span
                 className={`font-mono text-mono-sm ${
