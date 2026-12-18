@@ -1124,14 +1124,14 @@ export function OverviewPage() {
             {memoryConfirmNotice && (
               <div
                 role="status"
-                className="p-gutter-sm rounded bg-surface-secondary border border-warning flex flex-col gap-1"
+                className="p-gutter-sm rounded bg-surface-secondary border border-success flex flex-col gap-1"
               >
                 <span className="font-mono text-mono-sm text-on-surface">
                   {memoryConfirmNotice.duplicate
-                    ? `Duplicate skipped — existing entry ${memoryConfirmNotice.memId} retained in ${activeProject.name}.`
+                    ? `Duplicate retained in Hindsight as ${memoryConfirmNotice.memId}.`
                     : `Saved to Hindsight as ${memoryConfirmNotice.memId} (unverified until backend test runner passes).`}
                 </span>
-                <span className="font-body text-body-sm text-warning">
+                <span className="font-body text-body-sm text-success">
                   {memoryConfirmNotice.backendError}
                 </span>
               </div>
