@@ -133,23 +133,23 @@ async function main(): Promise<void> {
 
         // A non-empty destination is never overwritten or merged implicitly.
         for (const table of TABLES) {
-        const result = await client.query<{ count: string }>(
-          `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
+          const result = await client.query<{ count: string }>(
+            `SELECT count(*)::text AS count FROM public.${quoteIdentifier(table)}`
+          );
+          if (Number(result.rows[0]?.count || 0) !== 0) {
+            throw new Error(
+              `Destination table public.${table} is not empty. Migration stopped without changing data.`
+            );
+          }
+        }
+        const authCount = await client.query<{ count: string }>(
+          "SELECT count(*)::text AS count FROM public.system_auth_state"
         );
-        if (Number(result.rows[0]?.count || 0) !== 0) {
+        if (Number(authCount.rows[0]?.count || 0) !== 0) {
           throw new Error(
-            `Destination table public.${table} is not empty. Migration stopped without changing data.`
+            "Destination system_auth_state is not empty. Migration stopped without changing data."
           );
         }
-      }
-      const authCount = await client.query<{ count: string }>(
-        "SELECT count(*)::text AS count FROM public.system_auth_state"
-      );
-      if (Number(authCount.rows[0]?.count || 0) !== 0) {
-        throw new Error(
-          "Destination system_auth_state is not empty. Migration stopped without changing data."
-        );
-      }
 
         const counts: Record<string, number> = {};
         for (const table of TABLES) {
