@@ -80,6 +80,18 @@ const DEFAULT_CODE = `export async function handleStripeWebhook(req: Request, re
 const DEFAULT_ERROR_LOG =
   "Error: Order ord_98412 already marked paid for event evt_3Qx9Lk2e (concurrent retry at src/webhooks/stripeHandler.ts:7)";
 
+const STARTER_CODE = `function add(a: number, b: number): number {
+  return a + b;
+}`;
+
+const EMPTY_FINDING: FindingState = {
+  testId: "—", findingTitle: "No AI review yet", fileLine: "Not established",
+  likelyCause: "Run an AI static review to see code-linked findings.", suggestedFix: "",
+  matchedMemoryId: "NONE", matchedMemoryTitle: "No matched workspace memory",
+  matchedMemorySource: "None", matchedMemoryDate: "—", matchedMemoryVerified: false,
+  matchReason: "No review has been run.", relevance: "No relevance score",
+};
+
 const DEFAULT_FINDING: FindingState = {
   testId: "SAMPLE-ANALYSIS",
   findingTitle: "Sample AI Review · Concurrent Stripe webhook retry",
@@ -156,19 +168,19 @@ export function AiTestingPage() {
   }, [aiConfigured]);
 
   // Test configuration & editor state
-  const [testName, setTestName] = useState("Checkout Stripe Webhook Validation");
+  const [testName, setTestName] = useState("Addition Function Unit Tests");
   const [language, setLanguage] = useState<string>(settings.defaultLanguage || "TypeScript");
-  const [target, setTarget] = useState("Integration / Webhook");
-  const [errorLog, setErrorLog] = useState(DEFAULT_ERROR_LOG);
+  const [target, setTarget] = useState("Unit / Function");
+  const [errorLog, setErrorLog] = useState("");
   const [inputType, setInputType] = useState<InputTabType>("Source code");
-  const [code, setCode] = useState(DEFAULT_CODE);
+  const [code, setCode] = useState(STARTER_CODE);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Execution & Results state
   const [execState, setExecState] = useState<ExecutionPreviewState>("Empty");
   const [durationLabel, setDurationLabel] = useState("2.45s");
   const [apiErrorDetail, setApiErrorDetail] = useState<string | null>(null);
-  const [finding, setFinding] = useState<FindingState>(DEFAULT_FINDING);
+  const [finding, setFinding] = useState<FindingState>(EMPTY_FINDING);
   const [copiedFix, setCopiedFix] = useState(false);
   const [draftedBugId, setDraftedBugId] = useState<string | null>(null);
   const [rememberNotice, setRememberNotice] = useState<{
@@ -376,7 +388,8 @@ export function AiTestingPage() {
     setApiErrorDetail(null);
     setDraftedBugId(null);
     setRememberNotice(null);
-    setFinding((previous) => ({ ...previous, suggestedFix: "" }));
+    setCopiedFix(false);
+    setFinding(EMPTY_FINDING);
     setExecState("Running");
     setDurationLabel("0.1s");
 
@@ -394,9 +407,6 @@ export function AiTestingPage() {
       abortReasonRef.current = "timeout";
       controller.abort();
     }, 30000);
-
-    const localMatch = suggestSolutionForTask(`${testName} ${errorLog} ${code}`)?.matchedMemories[0]
-      ?.memory;
 
     try {
       const resp = await fetch("/api/ai/diagnose", {
@@ -432,7 +442,9 @@ export function AiTestingPage() {
         throw new Error("The AI response did not contain a valid static-review assessment.");
       }
       const nextStatus: ExecutionPreviewState = data.assessment === "No obvious issue" ? "Analyzed" : "PotentialIssues";
-      const aiMatchedNode = memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
+      const aiMatchedNode = data.matchedMemoryId
+        ? memories.find((memory) => memory.memId === data.matchedMemoryId)
+        : undefined;
       if (aiMatchedNode) incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
       const analysisId = "AI-ANALYSIS-" + Date.now();
       setFinding({
@@ -446,7 +458,7 @@ export function AiTestingPage() {
         matchedMemorySource: aiMatchedNode?.source || "None",
         matchedMemoryDate: aiMatchedNode?.date || "—",
         matchedMemoryVerified: Boolean(aiMatchedNode?.verified),
-        matchReason: data.matchReason || aiMatchedNode?.reason || "Matched query terms.",
+        matchReason: data.matchReason || aiMatchedNode?.reason || "No workspace memory matched this review.",
         relevance: aiMatchedNode?.relevance ? `${aiMatchedNode.relevance} relevance` : "No relevance score",
       });
 
@@ -507,6 +519,7 @@ export function AiTestingPage() {
   };
 
   const handleCopySuggestion = () => {
+    if (!finding.suggestedFix.trim()) return;
     try {
       navigator.clipboard?.writeText(finding.suggestedFix);
     } catch {
@@ -529,6 +542,7 @@ export function AiTestingPage() {
   };
 
   const handleDraftBug = () => {
+    if (execState !== "PotentialIssues") return;
     if (draftedBugId) {
       navigate("bug-detail", draftedBugId);
       return;
@@ -554,7 +568,7 @@ export function AiTestingPage() {
   };
 
   const handleSaveFindingToHindsight = async () => {
-    if (execState !== "Analyzed" && execState !== "PotentialIssues") return;
+    if (execState !== "PotentialIssues" || !finding.suggestedFix.trim()) return;
     try {
       const res = await confirmSaveMemory({
         origin: "AI Testing Diagnostics",
@@ -565,7 +579,7 @@ export function AiTestingPage() {
         source: `${finding.testId} · AI Static Review`,
         test: finding.testId,
         bug: draftedBugId || "QA-104",
-        relevance: "98%",
+        relevance: finding.relevance,
         verifiedByPassingRun: false,
       });
       setRememberNotice({
