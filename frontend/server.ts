@@ -435,7 +435,7 @@ async function startServer() {
   const proxyHindsightWorkspaceRequest = async (
     req: express.Request,
     res: express.Response,
-    operation: "retain" | "recall" | "reflect"
+    operation: "status" | "retain" | "recall" | "reflect"
   ) => {
     const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
     const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
@@ -465,6 +465,9 @@ async function startServer() {
     }
   };
 
+  app.post("/api/hindsight/status", requireAuth, (req, res) =>
+    proxyHindsightWorkspaceRequest(req, res, "status")
+  );
   app.post("/api/hindsight/retain", requireAuth, (req, res) =>
     proxyHindsightWorkspaceRequest(req, res, "retain")
   );
