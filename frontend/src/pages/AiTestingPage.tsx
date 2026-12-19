@@ -1396,13 +1396,8 @@ export function AiTestingPage() {
                     </div>
                     <button
                       type="button"
-                      disabled={!finding.suggestedFix.trim() || (execState !== "Analyzed" && execState !== "PotentialIssues")}
                       onClick={handleSaveFindingToHindsight}
-                      className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        finding.suggestedFix.trim() && (execState === "Analyzed" || execState === "PotentialIssues")
-                          ? "bg-primary text-on-primary hover:opacity-90"
-                          : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
-                      }`}
+                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity bg-primary text-on-primary hover:opacity-90"
                     >
                       <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span className="font-label text-label-md">
