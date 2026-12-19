@@ -799,7 +799,7 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are an automated QA test architect. Generate 5 high-signal test cases covering Positive, Negative, Security, Boundary, and Edge Case categories, incorporating relevant Hindsight memories when applicable.",
+          "You are an automated QA test architect. Generate exactly five high-signal test cases: one each in Positive, Negative, Security, Boundary, and Edge Case categories. Incorporate relevant Hindsight memories when applicable. Return one JSON object with exactly this shape: {\"suiteName\":\"string\",\"cases\":[{\"title\":\"specific test action\",\"expected\":\"observable expected result\",\"category\":\"Positive|Negative|Security|Boundary|Edge Case\"}]}. The cases array must contain five objects. Do not return Markdown, commentary, or any other keys.",
         input: [
           `Input Source Type: ${sourceType || "Natural Language"}`,
           `Specification / Code:\n${content.slice(0, 6000)}`,
@@ -823,18 +823,45 @@ async function startServer() {
                     title: { type: "string" },
                     expected: { type: "string" },
                     category: {
-                      type: "string",
-                      enum: ["Positive", "Negative", "Security", "Boundary", "Edge Case"],
-                    },
-                  },
-                  required: ["title", "expected", "category"],
-                },
-              },
-            },
-            required: ["suiteName", "cases"],
-          },
-        },
-      });
+                      typ      const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
+      if (!rawOutput) {
+        throw new Error("Groq returned an empty response for test generation.");
+      }
+
+      // Some compatible models wrap JSON in Markdown despite the JSON response mode.
+      const jsonText = rawOutput
+        .replace(/^\uFEFF/, "")
+        .replace(/^\s*```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/, "")
+        .trim();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(jsonText);
+      } catch {
+        throw new Error("Groq returned malformed JSON for test generation.");
+      }
+
+      if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { cases?: unknown }).cases)) {
+        throw new Error("Groq response is missing the required cases array.");
+      }
+
+      const response = parsed as { suiteName?: unknown; cases: unknown[] };
+      const validCategories = new Set(["Positive", "Negative", "Security", "Boundary", "Edge Case"]);
+      const cases = response.cases
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
+        .map((item) => ({
+          title: typeof item.title === "string" ? item.title.trim().slice(0, 300) : "",
+          expected: typeof item.expected === "string" ? item.expected.trim().slice(0, 1000) : "",
+          category: typeof item.category === "string" && validCategories.has(item.category)
+            ? item.category
+            : "Edge Case",
+        }))
+        .filter((item) => item.title && item.expected)
+        .slice(0, 5);
+
+      if (cases.length === 0) {
+        throw new Error("Groq returned no usable test cases. Check the configured model and API response.");
+      }
 
       const tokens = extractUsageTokens(interaction);
       recordAiRequestLog({
@@ -848,8 +875,12 @@ async function startServer() {
         completionTokens: tokens.completionTokens,
       });
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-      return res.json(parsed);
+      return res.json({
+        suiteName: typeof response.suiteName === "string" && response.suiteName.trim()
+          ? response.suiteName.trim().slice(0, 120)
+          : "Generated Test Suite",
+        cases,
+      });
     } catch (err) {
       return handleGroqError(res, err, {
         userId: auth?.user.id,
