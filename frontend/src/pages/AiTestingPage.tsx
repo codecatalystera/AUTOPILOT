@@ -517,6 +517,7 @@ export function AiTestingPage() {
   };
 
   const handleApplyFixToEditor = () => {
+    if (!finding.suggestedFix.trim()) return;
     if (!code.includes(finding.suggestedFix)) {
       const updated = code.replace(
         "const existing = await db.orders.findByEventId(event.id);",
@@ -1238,6 +1239,7 @@ export function AiTestingPage() {
                 </div>
 
                 {/* Suggested Fix */}
+                {finding.suggestedFix.trim() ? (
                 <div className="p-gutter-md rounded bg-surface-elevated border border-secondary flex flex-col gap-gutter-sm">
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <span className="font-label text-label-md text-on-surface">
@@ -1282,6 +1284,14 @@ export function AiTestingPage() {
                     </button>
                   </div>
                 </div>
+                ) : (
+                  <div role="status" className="p-gutter-md rounded bg-surface-secondary border border-outline">
+                    <span className="font-label text-label-md text-on-surface">No suggested fix</span>
+                    <p className="font-body text-body-sm text-text-secondary">
+                      No code-linked issue was substantiated, so no fix is available to apply or save.
+                    </p>
+                  </div>
+                )}
 
                 {/* Recalled Memory with ID, Source, Date & Verification badge */}
                 <div className="p-gutter-md rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs">
@@ -1330,10 +1340,10 @@ export function AiTestingPage() {
                     </div>
                     <button
                       type="button"
-                      disabled={execState !== "Analyzed" && execState !== "PotentialIssues"}
+                      disabled={!finding.suggestedFix.trim() || (execState !== "Analyzed" && execState !== "PotentialIssues")}
                       onClick={handleSaveFindingToHindsight}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        execState === "Analyzed" || execState === "PotentialIssues"
+                        finding.suggestedFix.trim() && (execState === "Analyzed" || execState === "PotentialIssues")
                           ? "bg-primary text-on-primary hover:opacity-90"
                           : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
                       }`}
