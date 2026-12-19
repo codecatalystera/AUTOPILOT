@@ -808,22 +808,10 @@ async function startServer() {
           .filter(Boolean)
           .join("\n\n"),
         store: false,
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: {
-            type: "object",
-            properties: {
-              suiteName: { type: "string" },
-              cases: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    title: { type: "string" },
-                    expected: { type: "string" },
-                    category: {
-                      typ      const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
+        response_format: { type: "json_object" },
+      });
+
+      const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
       if (!rawOutput) {
         throw new Error("Groq returned an empty response for test generation.");
       }
