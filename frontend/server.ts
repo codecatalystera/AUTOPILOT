@@ -11,6 +11,7 @@ import { registerAdminRoutes } from "./server/adminRoutes.ts";
 import { checkRateLimit, getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
 import { recordAiRequestLog, resolveSessionById, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
 import { SESSION_COOKIE_NAME } from "./server/oauth.ts";
+import { enforceDiagnosisRelevance, type DiagnosisResult } from "./server/diagnosisValidation.ts";
 import {
   createFixedWindowRateLimiter,
   getAllowedWebSocketOrigins,
@@ -768,7 +769,7 @@ async function startServer() {
         errorLog ? `Error Log / Stack Trace:\n${errorLog}` : "Error Log: None provided",
         `Code / Scenario:\n\`\`\`\n${code.slice(0, 6000)}\n\`\`\``,
         memoryContext ? `Hindsight Memories:\n${memoryContext}` : "",
-        `Perform a static QA review of the submitted code/scenario. Identify potential defects, race conditions, and edge-case risks. Do not state that tests passed or failed and do not claim execution. Return an assessment of either No obvious issue or Potential issue, with a concise finding and a concrete one-to-three line code fix.`,
+        `Perform a static QA review ONLY of the submitted code/scenario. Treat the submitted input as the sole source of truth. Do not infer a webhook, Redis, database, framework, or other domain unless it is explicitly present in the input. Ignore Hindsight memories unless they directly match identifiers and behavior in the submitted code. Every finding and suggested fix MUST reference at least one actual identifier or concept from the submitted input. If no defensible defect exists, return assessment "No obvious issue", issuesCount 0, and an empty suggestedFix. Never invent a concrete fix merely to fill the field. Do not state that tests passed or failed and do not claim execution.`,
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -776,7 +777,7 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are a senior QA & reliability engineer. Analyze code, error traces, and scenarios accurately. Do not claim that tests passed or failed and do not claim that code was executed. Assess only whether this static review identified a potential issue. Return assessment 'No obvious issue' when none is apparent, or 'Potential issue' when a risk or defect is identified, with the exact file/line, likely root cause, and a concise code fix.",
+          "You are a senior QA and reliability engineer. Review only the exact submitted input. Do not import assumptions from unrelated projects, examples, or memories. A finding and its fix must be grounded in at least one identifier or concept visibly present in the submitted input. If no concrete defect is supported, return No obvious issue, issuesCount 0, and an empty suggestedFix. Never invent a fix to satisfy the schema. Do not claim execution or test results.",
         input: prompt,
         store: false,
         response_format: {
@@ -822,8 +823,23 @@ async function startServer() {
         completionTokens: tokens.completionTokens,
       });
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-      return res.json(parsed);
+      const parsed = JSON.parse(interaction.output_text?.trim() || "{}") as DiagnosisResult;
+      if (
+        !parsed || typeof parsed !== "object" ||
+        !["No obvious issue", "Potential issue"].includes(parsed.assessment) ||
+        typeof parsed.testId !== "string" ||
+        typeof parsed.findingTitle !== "string" ||
+        typeof parsed.fileLine !== "string" ||
+        typeof parsed.likelyCause !== "string" ||
+        typeof parsed.suggestedFix !== "string" ||
+        typeof parsed.matchedMemoryId !== "string" ||
+        typeof parsed.matchReason !== "string" ||
+        !Number.isInteger(parsed.issuesCount)
+      ) {
+        throw new Error("Groq diagnosis response failed schema validation.");
+      }
+      const validated = enforceDiagnosisRelevance(code, parsed);
+      return res.json(validated);
     } catch (err) {
       return handleGroqError(res, err, {
         userId: auth?.user.id,
