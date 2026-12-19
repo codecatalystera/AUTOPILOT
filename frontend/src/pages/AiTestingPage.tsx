@@ -376,6 +376,7 @@ export function AiTestingPage() {
     setApiErrorDetail(null);
     setDraftedBugId(null);
     setRememberNotice(null);
+    setFinding((previous) => ({ ...previous, suggestedFix: "" }));
     setExecState("Running");
     setDurationLabel("0.1s");
 
@@ -439,14 +440,14 @@ export function AiTestingPage() {
         findingTitle: `${analysisId} · ${data.findingTitle || testName.trim()}`,
         fileLine: data.fileLine || `${target} (active editor)`,
         likelyCause: data.likelyCause || "Diagnostic complete.",
-        suggestedFix: data.suggestedFix || DEFAULT_FINDING.suggestedFix,
+        suggestedFix: typeof data.suggestedFix === "string" ? data.suggestedFix.trim() : "",
         matchedMemoryId: aiMatchedNode?.memId || "NONE",
         matchedMemoryTitle: aiMatchedNode?.title || "No matched workspace memory",
         matchedMemorySource: aiMatchedNode?.source || "None",
         matchedMemoryDate: aiMatchedNode?.date || "—",
         matchedMemoryVerified: Boolean(aiMatchedNode?.verified),
         matchReason: data.matchReason || aiMatchedNode?.reason || "Matched query terms.",
-        relevance: aiMatchedNode?.relevance ? `${aiMatchedNode.relevance} relevance` : "92% relevance",
+        relevance: aiMatchedNode?.relevance ? `${aiMatchedNode.relevance} relevance` : "No relevance score",
       });
 
       setApiErrorDetail(
