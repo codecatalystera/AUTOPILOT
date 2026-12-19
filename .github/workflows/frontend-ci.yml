@@ -32,6 +32,8 @@ jobs:
         run: npm install
       - name: WebSocket security tests
         run: npm run test:security
+      - name: Diagnosis relevance regression tests
+        run: npm run test:diagnosis
       - name: Type-check
         run: npm run lint
       - name: Build production frontend
