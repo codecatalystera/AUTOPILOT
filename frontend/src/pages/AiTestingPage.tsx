@@ -80,6 +80,34 @@ const DEFAULT_CODE = `export async function handleStripeWebhook(req: Request, re
 const DEFAULT_ERROR_LOG =
   "Error: Order ord_98412 already marked paid for event evt_3Qx9Lk2e (concurrent retry at src/webhooks/stripeHandler.ts:7)";
 
+const STARTER_CODE = `function add(a: number, b: number): number {
+  return a + b;
+}`;
+
+function hasCodeLinkedFix(source: string, fix: string): boolean {
+  if (!source.trim() || !fix.trim()) return false;
+  const ignored = new Set([
+    "const", "let", "var", "function", "return", "async", "await", "new",
+    "true", "false", "null", "undefined", "string", "number", "object",
+    "array", "the", "and", "for", "with", "from", "that", "this", "when",
+    "then", "else", "should", "could", "would", "issue", "code", "fix",
+    "test", "tests", "line", "file", "potential", "possible", "error",
+  ]);
+  const tokenize = (value: string) =>
+    (value.toLowerCase().match(/[a-z_$][a-z0-9_$]*/g) || [])
+      .filter((token) => !ignored.has(token));
+  const sourceTokens = new Set(tokenize(source));
+  return tokenize(fix).some((token) => sourceTokens.has(token));
+}
+
+const EMPTY_FINDING: FindingState = {
+  testId: "—", findingTitle: "No AI review yet", fileLine: "Not established",
+  likelyCause: "Run an AI static review to see code-linked findings.", suggestedFix: "",
+  matchedMemoryId: "NONE", matchedMemoryTitle: "No matched workspace memory",
+  matchedMemorySource: "None", matchedMemoryDate: "—", matchedMemoryVerified: false,
+  matchReason: "No review has been run.", relevance: "No relevance score",
+};
+
 const DEFAULT_FINDING: FindingState = {
   testId: "SAMPLE-ANALYSIS",
   findingTitle: "Sample AI Review · Concurrent Stripe webhook retry",
@@ -156,19 +184,19 @@ export function AiTestingPage() {
   }, [aiConfigured]);
 
   // Test configuration & editor state
-  const [testName, setTestName] = useState("Checkout Stripe Webhook Validation");
+  const [testName, setTestName] = useState("Addition Function Unit Tests");
   const [language, setLanguage] = useState<string>(settings.defaultLanguage || "TypeScript");
-  const [target, setTarget] = useState("Integration / Webhook");
-  const [errorLog, setErrorLog] = useState(DEFAULT_ERROR_LOG);
+  const [target, setTarget] = useState("Unit / Function");
+  const [errorLog, setErrorLog] = useState("");
   const [inputType, setInputType] = useState<InputTabType>("Source code");
-  const [code, setCode] = useState(DEFAULT_CODE);
+  const [code, setCode] = useState(STARTER_CODE);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Execution & Results state
   const [execState, setExecState] = useState<ExecutionPreviewState>("Empty");
   const [durationLabel, setDurationLabel] = useState("2.45s");
   const [apiErrorDetail, setApiErrorDetail] = useState<string | null>(null);
-  const [finding, setFinding] = useState<FindingState>(DEFAULT_FINDING);
+  const [finding, setFinding] = useState<FindingState>(EMPTY_FINDING);
   const [copiedFix, setCopiedFix] = useState(false);
   const [draftedBugId, setDraftedBugId] = useState<string | null>(null);
   const [rememberNotice, setRememberNotice] = useState<{
@@ -376,6 +404,8 @@ export function AiTestingPage() {
     setApiErrorDetail(null);
     setDraftedBugId(null);
     setRememberNotice(null);
+    setCopiedFix(false);
+    setFinding(EMPTY_FINDING);
     setExecState("Running");
     setDurationLabel("0.1s");
 
@@ -393,9 +423,6 @@ export function AiTestingPage() {
       abortReasonRef.current = "timeout";
       controller.abort();
     }, 30000);
-
-    const localMatch = suggestSolutionForTask(`${testName} ${errorLog} ${code}`)?.matchedMemories[0]
-      ?.memory;
 
     try {
       const resp = await fetch("/api/ai/diagnose", {
@@ -431,22 +458,29 @@ export function AiTestingPage() {
         throw new Error("The AI response did not contain a valid static-review assessment.");
       }
       const nextStatus: ExecutionPreviewState = data.assessment === "No obvious issue" ? "Analyzed" : "PotentialIssues";
-      const aiMatchedNode = memories.find((m) => m.memId === data.matchedMemoryId) || localMatch;
+      const aiMatchedNode = data.matchedMemoryId
+        ? memories.find((memory) => memory.memId === data.matchedMemoryId)
+        : undefined;
       if (aiMatchedNode) incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
       const analysisId = "AI-ANALYSIS-" + Date.now();
+      const suggestedFix =
+        nextStatus === "PotentialIssues" && typeof data.suggestedFix === "string" &&
+        hasCodeLinkedFix(code, data.suggestedFix)
+          ? data.suggestedFix.trim()
+          : "";
       setFinding({
         testId: analysisId,
         findingTitle: `${analysisId} · ${data.findingTitle || testName.trim()}`,
         fileLine: data.fileLine || `${target} (active editor)`,
         likelyCause: data.likelyCause || "Diagnostic complete.",
-        suggestedFix: data.suggestedFix || DEFAULT_FINDING.suggestedFix,
+        suggestedFix,
         matchedMemoryId: aiMatchedNode?.memId || "NONE",
         matchedMemoryTitle: aiMatchedNode?.title || "No matched workspace memory",
         matchedMemorySource: aiMatchedNode?.source || "None",
         matchedMemoryDate: aiMatchedNode?.date || "—",
         matchedMemoryVerified: Boolean(aiMatchedNode?.verified),
-        matchReason: data.matchReason || aiMatchedNode?.reason || "Matched query terms.",
-        relevance: aiMatchedNode?.relevance ? `${aiMatchedNode.relevance} relevance` : "92% relevance",
+        matchReason: data.matchReason || aiMatchedNode?.reason || "No workspace memory matched this review.",
+        relevance: aiMatchedNode?.relevance ? `${aiMatchedNode.relevance} relevance` : "No relevance score",
       });
 
       setApiErrorDetail(
@@ -482,13 +516,31 @@ export function AiTestingPage() {
     abortRef.current?.abort();
   };
 
+  const handleCodeChange = (nextCode: string) => {
+    if (abortRef.current) {
+      abortReasonRef.current = "user";
+      abortRef.current.abort();
+    }
+    setCode(nextCode);
+    setFinding(EMPTY_FINDING);
+    setExecState("Empty");
+    setApiErrorDetail(null);
+    setCopiedFix(false);
+    setDraftedBugId(null);
+    setRememberNotice(null);
+    setDurationLabel("—");
+  };
+
   const handleClear = () => {
     setTestName("");
     setErrorLog("");
     setCode("");
+    setFinding(EMPTY_FINDING);
+    setCopiedFix(false);
+    setDraftedBugId(null);
+    setRememberNotice(null);
     setValidationError(null);
     setApiErrorDetail(null);
-    setRememberNotice(null);
     setExecState("Empty");
     setDurationLabel("—");
   };
@@ -506,6 +558,7 @@ export function AiTestingPage() {
   };
 
   const handleCopySuggestion = () => {
+    if (!finding.suggestedFix.trim()) return;
     try {
       navigator.clipboard?.writeText(finding.suggestedFix);
     } catch {
@@ -516,17 +569,19 @@ export function AiTestingPage() {
   };
 
   const handleApplyFixToEditor = () => {
+    if (!finding.suggestedFix.trim()) return;
     if (!code.includes(finding.suggestedFix)) {
       const updated = code.replace(
         "const existing = await db.orders.findByEventId(event.id);",
         `${finding.suggestedFix}\n  const existing = await db.orders.findByEventId(event.id);`
       );
-      setCode(updated !== code ? updated : `${finding.suggestedFix}\n\n${code}`);
+      handleCodeChange(updated !== code ? updated : `${finding.suggestedFix}\n\n${code}`);
       setErrorLog("");
     }
   };
 
   const handleDraftBug = () => {
+    if (execState !== "PotentialIssues") return;
     if (draftedBugId) {
       navigate("bug-detail", draftedBugId);
       return;
@@ -552,7 +607,7 @@ export function AiTestingPage() {
   };
 
   const handleSaveFindingToHindsight = async () => {
-    if (execState !== "Analyzed" && execState !== "PotentialIssues") return;
+    if (execState !== "PotentialIssues" || !finding.suggestedFix.trim()) return;
     try {
       const res = await confirmSaveMemory({
         origin: "AI Testing Diagnostics",
@@ -562,8 +617,8 @@ export function AiTestingPage() {
         fix: finding.suggestedFix,
         source: `${finding.testId} · AI Static Review`,
         test: finding.testId,
-        bug: draftedBugId || "QA-104",
-        relevance: "98%",
+        ...(draftedBugId ? { bug: draftedBugId } : {}),
+        relevance: finding.relevance,
         verifiedByPassingRun: false,
       });
       setRememberNotice({
@@ -881,8 +936,8 @@ export function AiTestingPage() {
           contextLabel="Live Hindsight Recall for Current Task"
           applyLabel="Apply to Editor"
           onApplyFix={(fix) => {
-            if (!code.includes(fix)) {
-              setCode((prev) => `${fix}\n\n${prev}`);
+            if (fix.trim() && !code.includes(fix)) {
+              handleCodeChange(`${fix}\n\n${code}`);
             }
           }}
           onOpenMemoryCenter={() => navigate("memory-center")}
@@ -998,7 +1053,7 @@ export function AiTestingPage() {
                 aria-invalid={Boolean(validationError) && !code.trim()}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value);
+                  handleCodeChange(e.target.value);
                   if (validationError) setValidationError(null);
                 }}
                 onKeyDown={(e) => {
@@ -1223,20 +1278,23 @@ export function AiTestingPage() {
                           : "Suggested Fix Unverified (rerun pass required)"}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleDraftBug}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-on-surface hover:border-secondary transition-colors duration-state-change"
-                    >
-                      <Bug className="w-3.5 h-3.5 text-error" aria-hidden="true" />
-                      <span className="font-label text-label-md">
-                        {draftedBugId ? `View ${draftedBugId} →` : "Draft Bug Report"}
-                      </span>
-                    </button>
+                    {execState === "PotentialIssues" && (
+                      <button
+                        type="button"
+                        onClick={handleDraftBug}
+                        className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-on-surface hover:border-secondary transition-colors duration-state-change"
+                      >
+                        <Bug className="w-3.5 h-3.5 text-error" aria-hidden="true" />
+                        <span className="font-label text-label-md">
+                          {draftedBugId ? `View ${draftedBugId} →` : "Draft Bug Report"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 {/* Suggested Fix */}
+                {finding.suggestedFix.trim() ? (
                 <div className="p-gutter-md rounded bg-surface-elevated border border-secondary flex flex-col gap-gutter-sm">
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <span className="font-label text-label-md text-on-surface">
@@ -1281,6 +1339,14 @@ export function AiTestingPage() {
                     </button>
                   </div>
                 </div>
+                ) : (
+                  <div role="status" className="p-gutter-md rounded bg-surface-secondary border border-outline">
+                    <span className="font-label text-label-md text-on-surface">No suggested fix</span>
+                    <p className="font-body text-body-sm text-text-secondary">
+                      No code-linked suggested fix is available for this review.
+                    </p>
+                  </div>
+                )}
 
                 {/* Recalled Memory with ID, Source, Date & Verification badge */}
                 <div className="p-gutter-md rounded bg-surface-elevated border border-primary flex flex-col gap-gutter-xs">
@@ -1317,6 +1383,7 @@ export function AiTestingPage() {
                 </div>
 
                 {/* Save AI Finding to Hindsight */}
+                {execState === "PotentialIssues" && finding.suggestedFix.trim() && (
                 <div className="p-gutter-sm rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
@@ -1329,13 +1396,8 @@ export function AiTestingPage() {
                     </div>
                     <button
                       type="button"
-                      disabled={execState !== "Analyzed" && execState !== "PotentialIssues"}
                       onClick={handleSaveFindingToHindsight}
-                      className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity ${
-                        execState === "Analyzed" || execState === "PotentialIssues"
-                          ? "bg-primary text-on-primary hover:opacity-90"
-                          : "bg-surface-elevated border border-outline text-text-secondary opacity-60 cursor-not-allowed"
-                      }`}
+                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded shrink-0 transition-opacity bg-primary text-on-primary hover:opacity-90"
                     >
                       <BookmarkCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span className="font-label text-label-md">
@@ -1352,6 +1414,7 @@ export function AiTestingPage() {
                     </p>
                   )}
                 </div>
+                )}
               </div>
             )}
           </article>
