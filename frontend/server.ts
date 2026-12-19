@@ -577,7 +577,6 @@ async function startServer() {
       const { prompt, code, memories } = req.body as {
         prompt?: string;
         code?: string;
-        memories?: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }>;
       };
 
       if (!prompt || !prompt.trim()) {
@@ -737,7 +736,7 @@ async function startServer() {
     }
 
     try {
-      const { testName, language, target, inputType, errorLog, code, memories } = req.body as {
+      const { testName, language, target, inputType, errorLog, code } = req.body as {
         testName?: string;
         language?: string;
         target?: string;
