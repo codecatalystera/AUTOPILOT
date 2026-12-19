@@ -829,9 +829,9 @@ async function startServer() {
       const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
       if (!rawOutput) throw new Error("Groq returned an empty diagnosis response.");
       const jsonText = rawOutput
-        .replace(/^\\uFEFF/, "")
-        .replace(/^\\s*```(?:json)?\\s*/i, "")
-        .replace(/\\s*```\\s*$/, "")
+        .replace(/^\uFEFF/, "")
+        .replace(/^\s*```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/, "")
         .trim();
       let candidate: unknown;
       try {
