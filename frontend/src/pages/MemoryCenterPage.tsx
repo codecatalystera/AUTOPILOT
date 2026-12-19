@@ -234,7 +234,11 @@ export function MemoryCenterPage() {
   const selectedMemory =
     explorerMemories.find((m) => m.memId === selectedMemId) || filteredMemories[0] || explorerMemories[0];
 
-  const stateNotice: null | { title: string; desc: string; icon: typeof RefreshCw; tone: string } = null;
+  const stateNotice = mcState === "Loading"
+    ? { title: "Checking Hindsight connection...", desc: "Verifying the API key and authenticated developer/project bank.", icon: RefreshCw, tone: "text-running" }
+    : mcState === "Disconnected"
+      ? { title: "Hindsight is disconnected", desc: connectionMessage, icon: Unplug, tone: "text-warning" }
+      : null;
 
   return (
     <ShellLayout breadcrumbLabel="Memory Center" searchPlaceholder="Search memories, tests, or bugs...">
@@ -290,7 +294,7 @@ export function MemoryCenterPage() {
           </div>
           <button
             type="button"
-            onClick={() => setMcState("Success")}
+            onClick={() => void checkHindsightConnection()}
             className="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
