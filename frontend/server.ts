@@ -751,16 +751,6 @@ async function startServer() {
         return res.status(400).json({ error: "Test Name and code/scenario are required.", code: "INVALID_INPUT" });
       }
 
-      const recallResult = await recallWorkspaceMemories(
-        req,
-        `${testName || ""} ${errorLog || ""} ${code || ""}`
-      );
-      const remoteMemories = recallResult.memories;
-      const combinedMemories = mergeMemoryContext(remoteMemories, memories);
-      const memoryContext = combinedMemories
-        .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Hindsight"}) — ${m.body}`)
-        .join("\n");
-
       const prompt = [
         `Test Name: ${testName}`,
         `Language: ${language || "TypeScript"}`,
@@ -768,7 +758,6 @@ async function startServer() {
         `Input Type: ${inputType || "Source code"}`,
         errorLog ? `Error Log / Stack Trace:\n${errorLog}` : "Error Log: None provided",
         `Code / Scenario:\n\`\`\`\n${code.slice(0, 6000)}\n\`\`\``,
-        memoryContext ? `Hindsight Memories:\n${memoryContext}` : "",
         `Perform a static QA review ONLY of the submitted code/scenario. Treat the submitted input as the sole source of truth. Do not infer a webhook, Redis, database, framework, or other domain unless it is explicitly present in the input. Ignore Hindsight memories unless they directly match identifiers and behavior in the submitted code. Every finding and suggested fix MUST reference at least one actual identifier or concept from the submitted input. If no defensible defect exists, return assessment "No obvious issue", issuesCount 0, and an empty suggestedFix. Never invent a concrete fix merely to fill the field. Do not state that tests passed or failed and do not claim execution.`,
       ]
         .filter(Boolean)
@@ -811,18 +800,6 @@ async function startServer() {
         },
       });
 
-      const tokens = extractUsageTokens(interaction);
-      recordAiRequestLog({
-        userId: auth?.user.id,
-        endpoint: "/api/ai/diagnose",
-        model,
-        status: "success",
-        httpStatus: 200,
-        latencyMs: performance.now() - startedAt,
-        promptTokens: tokens.promptTokens,
-        completionTokens: tokens.completionTokens,
-      });
-
       const parsed = JSON.parse(interaction.output_text?.trim() || "{}") as DiagnosisResult;
       if (
         !parsed || typeof parsed !== "object" ||
@@ -839,6 +816,17 @@ async function startServer() {
         throw new Error("Groq diagnosis response failed schema validation.");
       }
       const validated = enforceDiagnosisRelevance(code, parsed);
+      const tokens = extractUsageTokens(interaction);
+      recordAiRequestLog({
+        userId: auth?.user.id,
+        endpoint: "/api/ai/diagnose",
+        model,
+        status: "success",
+        httpStatus: 200,
+        latencyMs: performance.now() - startedAt,
+        promptTokens: tokens.promptTokens,
+        completionTokens: tokens.completionTokens,
+      });
       return res.json(validated);
     } catch (err) {
       return handleGroqError(res, err, {
