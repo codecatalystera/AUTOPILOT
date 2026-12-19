@@ -122,6 +122,27 @@ function validateWorkspaceScope(req, res) {
   return { userId, projectId, bankId: getScopedBankId(userId, projectId) };
 }
 
+// Authenticated readiness check used by Memory Center. It verifies the Hindsight
+// API key against the live API and ensures the developer/project bank exists.
+router.post("/workspace/status", requireInternalToken, async (req, res) => {
+  const scope = validateWorkspaceScope(req, res);
+  if (!scope) return;
+  try {
+    const client = getHindsightClient();
+    const version = await client.getVersion();
+    await ensureScopedBank(scope.bankId);
+    return res.status(200).json({
+      success: true,
+      status: "connected",
+      message: "Hindsight API reachable; developer/project bank is ready.",
+      bankId: scope.bankId,
+      apiVersion: typeof version?.api_version === "string" ? version.api_version : null
+    });
+  } catch (error) {
+    return handleHindsightError(res, error);
+  }
+});
+
 // These workspace routes are server-to-server only. The frontend authenticates
 // the developer session and supplies the immutable account ID from that session.
 router.post("/workspace/retain", requireInternalToken, async (req, res) => {
@@ -170,7 +191,7 @@ router.post("/workspace/recall", requireInternalToken, async (req, res) => {
   if (!query) return res.status(400).json({ success: false, message: "query is required" });
   try {
     await ensureScopedBank(scope.bankId);
-    const result = await getHindsightClient().recall(scope.bankId, query, { maxTokens: 4096 });
+    const result = await getHindsightClient().recall(scope.bankId, query, { budget: "mid" });
     return res.json({
       success: true,
       bankId: scope.bankId,
