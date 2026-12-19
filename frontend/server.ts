@@ -648,22 +648,23 @@ async function startServer() {
         "Known issues",
         "Developer observations",
       ]);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Groq response failed agent schema validation.");
+      }
+      const candidate = parsed as Record<string, unknown>;
       if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        Array.isArray(parsed) ||
-        typeof (parsed as Record<string, unknown>).reply !== "string" ||
-        !(parsed as Record<string, unknown>).reply.toString().trim() ||
-        !Array.isArray((parsed as Record<string, unknown>).recalledIds) ||
-        !(parsed as Record<string, unknown>).recalledIds.every((id: unknown) => typeof id === "string") ||
-        typeof (parsed as Record<string, unknown>).suggestedFix !== "string" ||
-        typeof (parsed as Record<string, unknown>).category !== "string" ||
-        !allowedCategories.has((parsed as Record<string, unknown>).category as string)
+        typeof candidate.reply !== "string" ||
+        !candidate.reply.trim() ||
+        !Array.isArray(candidate.recalledIds) ||
+        !candidate.recalledIds.every((id: unknown) => typeof id === "string") ||
+        typeof candidate.suggestedFix !== "string" ||
+        typeof candidate.category !== "string" ||
+        !allowedCategories.has(candidate.category)
       ) {
         throw new Error("Groq response failed agent schema validation.");
       }
 
-      const validated = parsed as {
+      const validated = candidate as {
         reply: string;
         recalledIds: string[];
         suggestedFix: string;
