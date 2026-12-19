@@ -499,6 +499,10 @@ export function AiTestingPage() {
     setTestName("");
     setErrorLog("");
     setCode("");
+    setFinding(EMPTY_FINDING);
+    setCopiedFix(false);
+    setDraftedBugId(null);
+    setRememberNotice(null);
     setValidationError(null);
     setApiErrorDetail(null);
     setRememberNotice(null);
@@ -578,7 +582,7 @@ export function AiTestingPage() {
         fix: finding.suggestedFix,
         source: `${finding.testId} · AI Static Review`,
         test: finding.testId,
-        bug: draftedBugId || "QA-104",
+        ...(draftedBugId ? { bug: draftedBugId } : {}),
         relevance: finding.relevance,
         verifiedByPassingRun: false,
       });
@@ -1344,6 +1348,7 @@ export function AiTestingPage() {
                 </div>
 
                 {/* Save AI Finding to Hindsight */}
+                {execState === "PotentialIssues" && finding.suggestedFix.trim() && (
                 <div className="p-gutter-sm rounded bg-surface-secondary border border-outline flex flex-col gap-gutter-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                     <div className="flex flex-col gap-gutter-xs">
@@ -1379,6 +1384,7 @@ export function AiTestingPage() {
                     </p>
                   )}
                 </div>
+                )}
               </div>
             )}
           </article>
