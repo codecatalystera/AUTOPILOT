@@ -601,7 +601,13 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are AUTOPILOT QA Agent by CODE CATALYST. Provide concise, actionable software quality engineering answers referencing relevant Hindsight memories (by MEM-xxx ID if applicable), root causes, and concrete fixes.",
+          [
+            "You are AUTOPILOT QA Agent by CODE CATALYST. Provide concise, actionable software quality engineering answers referencing relevant Hindsight memories (by MEM-xxx ID if applicable), root causes, and concrete fixes.",
+            "Return exactly one valid JSON object and nothing else. Do not use Markdown fences, comments, or prose outside the JSON.",
+            "The object MUST contain exactly these four keys: reply (non-empty string), recalledIds (array of strings; use [] when no memories apply), suggestedFix (string; use an empty string when no code fix is needed), and category (one of: Successful fixes, Repeated bugs, Testing patterns, Known issues, Developer observations).",
+            `Example shape: {"reply":"Your concise answer.","recalledIds":[],"suggestedFix":"","category":"Known issues"}.`,
+            "Never omit a key. Never use null for any field. Choose the closest permitted category."
+          ].join("\n"),
         input,
         store: false,
         response_format: {
