@@ -743,10 +743,11 @@ async function startServer() {
         return res.status(400).json({ error: "Test Name and code/scenario are required.", code: "INVALID_INPUT" });
       }
 
-      const remoteMemories = await recallWorkspaceMemories(
+      const recallResult = await recallWorkspaceMemories(
         req,
         `${testName || ""} ${errorLog || ""} ${code || ""}`
       );
+      const remoteMemories = recallResult.memories;
       const combinedMemories = mergeMemoryContext(remoteMemories, memories);
       const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Hindsight"}) — ${m.body}`)
@@ -863,7 +864,8 @@ async function startServer() {
         return res.status(400).json({ error: "Input content is required.", code: "INVALID_INPUT" });
       }
 
-      const remoteMemories = await recallWorkspaceMemories(req, content);
+      const recallResult = await recallWorkspaceMemories(req, content);
+      const remoteMemories = recallResult.memories;
       const combinedMemories = mergeMemoryContext(remoteMemories, memories);
       const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title}. ${m.body}${m.fix ? ` Fix: ${m.fix}` : ""}`)
@@ -987,10 +989,11 @@ async function startServer() {
         relatedTest?: string;
       };
 
-      const remoteMemories = await recallWorkspaceMemories(
+      const recallResult = await recallWorkspaceMemories(
         req,
         `${bugId || ""} ${title || ""} ${description || ""} ${relatedTest || ""}`
       );
+      const remoteMemories = recallResult.memories;
       const memoryContext = remoteMemories
         .map((memory) => `- ${memory.memId}: ${memory.title}. ${memory.body} Fix: ${memory.fix || "N/A"}`)
         .join("\n");
