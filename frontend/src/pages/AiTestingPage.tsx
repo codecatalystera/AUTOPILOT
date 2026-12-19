@@ -84,6 +84,22 @@ const STARTER_CODE = `function add(a: number, b: number): number {
   return a + b;
 }`;
 
+function hasCodeLinkedFix(source: string, fix: string): boolean {
+  if (!source.trim() || !fix.trim()) return false;
+  const ignored = new Set([
+    "const", "let", "var", "function", "return", "async", "await", "new",
+    "true", "false", "null", "undefined", "string", "number", "object",
+    "array", "the", "and", "for", "with", "from", "that", "this", "when",
+    "then", "else", "should", "could", "would", "issue", "code", "fix",
+    "test", "tests", "line", "file", "potential", "possible", "error",
+  ]);
+  const tokenize = (value: string) =>
+    (value.toLowerCase().match(/[a-z_$][a-z0-9_$]*/g) || [])
+      .filter((token) => !ignored.has(token));
+  const sourceTokens = new Set(tokenize(source));
+  return tokenize(fix).some((token) => sourceTokens.has(token));
+}
+
 const EMPTY_FINDING: FindingState = {
   testId: "—", findingTitle: "No AI review yet", fileLine: "Not established",
   likelyCause: "Run an AI static review to see code-linked findings.", suggestedFix: "",
@@ -447,12 +463,17 @@ export function AiTestingPage() {
         : undefined;
       if (aiMatchedNode) incrementRetrieval(testName.trim(), 1, [aiMatchedNode.memId]);
       const analysisId = "AI-ANALYSIS-" + Date.now();
+      const suggestedFix =
+        nextStatus === "PotentialIssues" && typeof data.suggestedFix === "string" &&
+        hasCodeLinkedFix(code, data.suggestedFix)
+          ? data.suggestedFix.trim()
+          : "";
       setFinding({
         testId: analysisId,
         findingTitle: `${analysisId} · ${data.findingTitle || testName.trim()}`,
         fileLine: data.fileLine || `${target} (active editor)`,
         likelyCause: data.likelyCause || "Diagnostic complete.",
-        suggestedFix: typeof data.suggestedFix === "string" ? data.suggestedFix.trim() : "",
+        suggestedFix,
         matchedMemoryId: aiMatchedNode?.memId || "NONE",
         matchedMemoryTitle: aiMatchedNode?.title || "No matched workspace memory",
         matchedMemorySource: aiMatchedNode?.source || "None",
@@ -496,6 +517,10 @@ export function AiTestingPage() {
   };
 
   const handleCodeChange = (nextCode: string) => {
+    if (abortRef.current) {
+      abortReasonRef.current = "user";
+      abortRef.current.abort();
+    }
     setCode(nextCode);
     setFinding(EMPTY_FINDING);
     setExecState("Empty");
@@ -503,6 +528,7 @@ export function AiTestingPage() {
     setCopiedFix(false);
     setDraftedBugId(null);
     setRememberNotice(null);
+    setDurationLabel("—");
   };
 
   const handleClear = () => {
@@ -1317,7 +1343,7 @@ export function AiTestingPage() {
                   <div role="status" className="p-gutter-md rounded bg-surface-secondary border border-outline">
                     <span className="font-label text-label-md text-on-surface">No suggested fix</span>
                     <p className="font-body text-body-sm text-text-secondary">
-                      No code-linked issue was substantiated, so no fix is available to apply or save.
+                      No code-linked suggested fix is available for this review.
                     </p>
                   </div>
                 )}
