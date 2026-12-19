@@ -826,21 +826,53 @@ async function startServer() {
         },
       });
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || "{}") as DiagnosisResult;
-      if (
-        !parsed || typeof parsed !== "object" ||
-        !["No obvious issue", "Potential issue"].includes(parsed.assessment) ||
-        typeof parsed.testId !== "string" ||
-        typeof parsed.findingTitle !== "string" ||
-        typeof parsed.fileLine !== "string" ||
-        typeof parsed.likelyCause !== "string" ||
-        typeof parsed.suggestedFix !== "string" ||
-        typeof parsed.matchedMemoryId !== "string" ||
-        typeof parsed.matchReason !== "string" ||
-        !Number.isInteger(parsed.issuesCount)
-      ) {
-        throw new Error("Groq diagnosis response failed schema validation.");
+      const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
+      if (!rawOutput) throw new Error("Groq returned an empty diagnosis response.");
+      const jsonText = rawOutput
+        .replace(/^\\uFEFF/, "")
+        .replace(/^\\s*```(?:json)?\\s*/i, "")
+        .replace(/\\s*```\\s*$/, "")
+        .trim();
+      let candidate: unknown;
+      try {
+        candidate = JSON.parse(jsonText);
+      } catch {
+        throw new Error("Groq returned malformed JSON for diagnosis.");
       }
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+        throw new Error("Groq diagnosis response must be a JSON object.");
+      }
+
+      // Groq's JSON-object mode does not guarantee every optional field in the
+      // requested schema. Normalize omissions while keeping the actual finding
+      // conservative; the relevance guard below still suppresses unanchored fixes.
+      const value = candidate as Record<string, unknown>;
+      const hasFinding =
+        typeof value.findingTitle === "string" && value.findingTitle.trim().length > 0 &&
+        typeof value.likelyCause === "string" && value.likelyCause.trim().length > 0;
+      const suggestedFix = typeof value.suggestedFix === "string" ? value.suggestedFix.trim() : "";
+      const requestedAssessment = value.assessment;
+      const assessment: DiagnosisResult["assessment"] =
+        requestedAssessment === "Potential issue" || requestedAssessment === "No obvious issue"
+          ? requestedAssessment
+          : hasFinding && suggestedFix
+            ? "Potential issue"
+            : "No obvious issue";
+      const parsed: DiagnosisResult = {
+        assessment,
+        testId: typeof value.testId === "string" ? value.testId : testName,
+        findingTitle: typeof value.findingTitle === "string" && value.findingTitle.trim()
+          ? value.findingTitle.trim()
+          : "No obvious issue identified",
+        fileLine: typeof value.fileLine === "string" ? value.fileLine : "Not specified",
+        likelyCause: typeof value.likelyCause === "string" ? value.likelyCause : "No specific cause established from the submitted input.",
+        suggestedFix: assessment === "Potential issue" ? suggestedFix : "",
+        matchedMemoryId: typeof value.matchedMemoryId === "string" ? value.matchedMemoryId : "",
+        matchReason: typeof value.matchReason === "string" ? value.matchReason : "",
+        issuesCount: Number.isInteger(value.issuesCount)
+          ? Math.max(0, Math.min(100, value.issuesCount as number))
+          : assessment === "Potential issue" ? 1 : 0,
+      };
       const validated = enforceDiagnosisRelevance(code, parsed);
       const tokens = extractUsageTokens(interaction);
       recordAiRequestLog({
