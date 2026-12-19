@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -74,7 +74,7 @@ function mapHindsightMemory(raw: unknown, index: number): MemoryNode {
   };
 }
 
-async function hindsightRequest(operation: "retain" | "recall" | "reflect", payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function hindsightRequest(operation: "status" | "retain" | "recall" | "reflect", payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch("/api/hindsight/" + operation, {
     method: "POST", credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -101,7 +101,26 @@ export function MemoryCenterPage() {
     navigate,
   } = useWorkspace();
 
-  const [mcState, setMcState] = useState<MemoryCenterState>("Success");
+  const [mcState, setMcState] = useState<MemoryCenterState>("Loading");
+  const [connectionMessage, setConnectionMessage] = useState("Checking the authenticated Hindsight connection...");
+  const [remoteMemories, setRemoteMemories] = useState<MemoryNode[]>([]);
+
+  const checkHindsightConnection = async () => {
+    setMcState("Loading");
+    setConnectionMessage("Checking the authenticated Hindsight connection...");
+    try {
+      const result = await hindsightRequest("status", { projectId: activeProject.id });
+      setMcState("Success");
+      setConnectionMessage(typeof result.message === "string" ? result.message : "Hindsight API and scoped bank are reachable.");
+    } catch (error) {
+      setMcState("Disconnected");
+      setConnectionMessage(error instanceof Error ? error.message : "Could not reach Hindsight.");
+    }
+  };
+
+  useEffect(() => {
+    void checkHindsightConnection();
+  }, [activeProject.id, currentUser.email]);
   const [loopTab, setLoopTab] = useState<LoopTab>("retain");
 
   // Retain state (developer-confirmed only)
@@ -150,6 +169,7 @@ export function MemoryCenterPage() {
         return { entry, score: Math.max(0, Math.min(1, score)) };
       });
       setRecalledList(scored);
+      setRemoteMemories(scored.map((item) => item.entry));
       setRecallNotice(scored.length ? ("Retrieved " + scored.length + " item(s) from Hindsight for " + currentUser.email + " / " + activeProject.id + ".") : ("No matching memories in the Hindsight bank for " + activeProject.name + "."));
       if (scored.length) incrementRetrieval(q, scored.length, scored.map((item) => item.entry.memId));
       addMemoryOp("RECALL · Hindsight", scored.length + " result(s) · " + activeProject.id, "text-info");
@@ -191,9 +211,14 @@ export function MemoryCenterPage() {
       setRetainNotice({ memId: "NOT-SAVED", duplicate: false, verified: false, backendError: error instanceof Error ? error.message : "Hindsight retain failed. Nothing was marked as saved." });
     }
   };
+  const explorerMemories = useMemo(() => {
+    const remoteIds = new Set(remoteMemories.map((memory) => memory.memId));
+    return [...remoteMemories, ...memories.filter((memory) => !remoteIds.has(memory.memId))];
+  }, [memories, remoteMemories]);
+
   const filteredMemories = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();
-    return memories.filter((m) => {
+    return explorerMemories.filter((m) => {
       const okCat = activeCategory === "all" || m.category === activeCategory;
       const okQuery =
         !q ||
@@ -204,45 +229,12 @@ export function MemoryCenterPage() {
         m.category.toLowerCase().includes(q);
       return okCat && okQuery;
     });
-  }, [memories, activeCategory, localSearch, globalSearch]);
+  }, [explorerMemories, activeCategory, localSearch, globalSearch]);
 
   const selectedMemory =
-    memories.find((m) => m.memId === selectedMemId) || filteredMemories[0] || memories[0];
+    explorerMemories.find((m) => m.memId === selectedMemId) || filteredMemories[0] || explorerMemories[0];
 
-  const stateNotice = (() => {
-    switch (mcState) {
-      case "Loading":
-        return {
-          title: "Loading Hindsight Memories...",
-          desc: "Querying scoped memory index for the active user and project.",
-          icon: RefreshCw,
-          tone: "text-running",
-        };
-      case "Disconnected":
-        return {
-          title: "Backend Hindsight Service Not Connected",
-          desc: "The authenticated Hindsight workspace service is unavailable. Check the backend URL and internal service configuration, then retry.",
-          icon: Unplug,
-          tone: "text-warning",
-        };
-      case "Empty":
-        return {
-          title: "No Memories Found",
-          desc: "No confirmed memories exist in this user/project scope yet.",
-          icon: Database,
-          tone: "text-text-secondary",
-        };
-      case "Error":
-        return {
-          title: "Hindsight Save/Recall Error",
-          desc: "The Hindsight request failed. Check the service connection and try again.",
-          icon: AlertCircle,
-          tone: "text-error",
-        };
-      default:
-        return null;
-    }
-  })();
+  const stateNotice: null | { title: string; desc: string; icon: typeof RefreshCw; tone: string } = null;
 
   return (
     <ShellLayout breadcrumbLabel="Memory Center" searchPlaceholder="Search memories, tests, or bugs...">
@@ -265,34 +257,18 @@ export function MemoryCenterPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-gutter-xs shrink-0" role="group" aria-label="Memory Center states">
-          {(["Success", "Loading", "Disconnected", "Empty", "Error"] as MemoryCenterState[]).map(
-            (st) => {
-              const active = mcState === st;
-              const inactiveColor =
-                st === "Loading"
-                  ? "text-running"
-                  : st === "Disconnected"
-                  ? "text-warning"
-                  : st === "Error"
-                  ? "text-error"
-                  : "text-text-secondary";
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setMcState(st)}
-                  className={`px-gutter-sm py-gutter-xs rounded transition-colors duration-state-change ${
-                    active
-                      ? "bg-primary text-on-primary"
-                      : `bg-surface-card border border-outline ${inactiveColor} hover:text-on-surface`
-                  }`}
-                >
-                  <span className="font-label text-label-md">{st}</span>
-                </button>
-              );
-            }
-          )}
+        <div className="flex items-center gap-gutter-sm shrink-0">
+          <span className={`px-gutter-sm py-gutter-xs rounded-full border font-label text-label-md ${
+            mcState === "Success" ? "border-success text-success bg-surface" :
+            mcState === "Loading" ? "border-info text-info bg-surface" :
+            "border-warning text-warning bg-surface"
+          }`} role="status" aria-live="polite">
+            {mcState === "Success" ? "Connected" : mcState === "Loading" ? "Checking..." : "Disconnected"}
+          </span>
+          <button type="button" onClick={() => void checkHindsightConnection()} disabled={mcState === "Loading"} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-card border border-outline text-on-surface disabled:opacity-50">
+            <RefreshCw className={`w-4 h-4 ${mcState === "Loading" ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span className="font-label text-label-md">Check connection</span>
+          </button>
         </div>
       </section>
 
@@ -332,7 +308,7 @@ export function MemoryCenterPage() {
               </header>
               <div className="flex items-baseline justify-between gap-gutter-sm">
                 <span className="font-headline text-headline-lg text-on-surface tabular-nums">
-                  {totalMemoryCount}
+                  {explorerMemories.length || totalMemoryCount}
                 </span>
                 <span className="font-label text-label-md text-secondary tabular-nums">
                   {activeProject.id}
@@ -376,10 +352,10 @@ export function MemoryCenterPage() {
               </header>
               <div className="flex items-baseline justify-between gap-gutter-sm">
                 <span className="font-headline text-headline-md text-on-surface">Hindsight</span>
-                <span className="font-label text-label-md text-success">Scoped Bank</span>
+                <span className={`font-label text-label-md ${mcState === "Success" ? "text-success" : mcState === "Loading" ? "text-info" : "text-warning"}`}>{mcState === "Success" ? "Connected" : mcState === "Loading" ? "Checking" : "Disconnected"}</span>
               </div>
               <p className="font-body text-body-sm text-text-secondary">
-                Isolated by authenticated developer and project
+                {connectionMessage}
               </p>
             </article>
           </section>
