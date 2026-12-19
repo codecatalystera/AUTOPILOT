@@ -71,7 +71,7 @@ function getGroqClient(): { interactions: { create: (input: GroqInteractionInput
         });
         const result = await response.json().catch(() => ({})) as any;
         if (!response.ok) throw new Error(result.error?.message || `Groq request failed (${response.status}).`);
-        return { output_text: result.choices?.[0]?.message?.content || "{}", usage: result.usage || {} };
+        return { output_text: typeof result.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "", usage: result.usage || {} };
       },
     },
   };
@@ -449,17 +449,39 @@ async function startServer() {
   );
   registerAdminRoutes(app, () => wsClients.size);
 
+  type WorkspaceMemory = {
+    memId: string;
+    title: string;
+    body: string;
+    fix?: string;
+    source?: string;
+    category?: string;
+    verified?: boolean;
+  };
+  type RecallResult = {
+    success: boolean;
+    memories: WorkspaceMemory[];
+    error?: string;
+    status?: number;
+  };
+
   const recallWorkspaceMemories = async (
     req: express.Request,
     query: string
-  ): Promise<Array<{ memId: string; title: string; body: string; fix?: string; source?: string; category?: string; verified?: boolean }>> => {
+  ): Promise<RecallResult> => {
     const auth = getAuthFromRequest(req);
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
     const backendUrl = process.env["AUTOPILOT_BACKEND_URL"]?.trim().replace(/\/$/, "");
     const internalKey = process.env["AUTOPILOT_INTERNAL_API_KEY"]?.trim();
-    if (!auth || !/^[a-zA-Z0-9_-]{1,80}$/.test(projectId) || !backendUrl || !internalKey || !query.trim()) {
-      return [];
+    if (!auth) return { success: false, memories: [], error: "Authentication required", status: 401 };
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
+      return { success: false, memories: [], error: "A valid projectId is required", status: 400 };
     }
+    if (!backendUrl || !internalKey) {
+      return { success: false, memories: [], error: "Hindsight workspace service is not configured", status: 503 };
+    }
+    if (!query.trim()) return { success: true, memories: [] };
+
     try {
       const response = await fetch(`${backendUrl}/api/memory/workspace/recall`, {
         method: "POST",
@@ -473,16 +495,23 @@ async function startServer() {
           query: query.trim().slice(0, 1200),
           limit: 5,
         }),
+        signal: AbortSignal.timeout(10_000),
       });
-      if (!response.ok) return [];
-      const payload = await response.json().catch(() => ({}));
-      const raw = Array.isArray(payload?.memories) ? payload.memories : [];
-      return raw.slice(0, 5).map((value: unknown, index: number) => {
+      const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+      if (!response.ok || payload.success !== true) {
+        const message = typeof payload.message === "string" && payload.message.trim()
+          ? payload.message.trim().slice(0, 300)
+          : `Hindsight recall failed (HTTP ${response.status})`;
+        console.error("AI Hindsight recall returned an error:", { status: response.status, message });
+        return { success: false, memories: [], error: message, status: response.status };
+      }
+      const raw = Array.isArray(payload.memories) ? payload.memories : [];
+      const memories = raw.slice(0, 5).map((value: unknown, index: number): WorkspaceMemory => {
         const item = value && typeof value === "object" ? value as Record<string, unknown> : {};
         const metadata = item.metadata && typeof item.metadata === "object"
           ? item.metadata as Record<string, unknown>
           : {};
-        const body = String(item.text || item.content || item.memory || JSON.stringify(value));
+        const body = String(item.text || item.content || item.memory || "");
         return {
           memId: String(metadata.memId || item.id || item.memory_id || `HINDSIGHT-${index + 1}`),
           title: String(metadata.title || body.slice(0, 96) || "Hindsight memory"),
@@ -492,10 +521,14 @@ async function startServer() {
           category: typeof metadata.category === "string" ? metadata.category : "Developer observations",
           verified: metadata.verified === true,
         };
-      }).filter((memory: { body: string }) => Boolean(memory.body.trim()));
+      }).filter((memory) => Boolean(memory.body.trim()));
+      return { success: true, memories };
     } catch (error) {
+      const message = error instanceof Error && error.name === "TimeoutError"
+        ? "Hindsight backend request timed out"
+        : "Could not reach the Hindsight backend";
       console.error("AI Hindsight recall failed:", error);
-      return [];
+      return { success: false, memories: [], error: message, status: 502 };
     }
   };
 
@@ -550,7 +583,8 @@ async function startServer() {
         return res.status(400).json({ error: "Prompt is required.", code: "INVALID_INPUT" });
       }
 
-      const remoteMemories = await recallWorkspaceMemories(req, prompt.trim());
+      const recallResult = await recallWorkspaceMemories(req, prompt.trim());
+      const remoteMemories = recallResult.memories;
       const combinedMemories = mergeMemoryContext(remoteMemories, memories);
       const memoryContext = combinedMemories
         .map((m) => `- ${m.memId} (${m.source || "Workspace"}): ${m.title}. ${m.body} Fix: ${m.fix || "N/A"}`)
@@ -599,6 +633,43 @@ async function startServer() {
         },
       });
 
+      const rawOutput = typeof interaction.output_text === "string" ? interaction.output_text.trim() : "";
+      if (!rawOutput) throw new Error("Groq returned an empty response.");
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawOutput.replace(/^\uFEFF/, "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim());
+      } catch {
+        throw new Error("Groq returned invalid JSON.");
+      }
+      const allowedCategories = new Set([
+        "Successful fixes",
+        "Repeated bugs",
+        "Testing patterns",
+        "Known issues",
+        "Developer observations",
+      ]);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Groq response failed agent schema validation.");
+      }
+      const candidate = parsed as Record<string, unknown>;
+      if (
+        typeof candidate.reply !== "string" ||
+        !candidate.reply.trim() ||
+        !Array.isArray(candidate.recalledIds) ||
+        !candidate.recalledIds.every((id: unknown) => typeof id === "string") ||
+        typeof candidate.suggestedFix !== "string" ||
+        typeof candidate.category !== "string" ||
+        !allowedCategories.has(candidate.category)
+      ) {
+        throw new Error("Groq response failed agent schema validation.");
+      }
+
+      const validated = candidate as {
+        reply: string;
+        recalledIds: string[];
+        suggestedFix: string;
+        category: string;
+      };
       const tokens = extractUsageTokens(interaction);
       recordAiRequestLog({
         userId: auth?.user.id,
@@ -611,12 +682,15 @@ async function startServer() {
         completionTokens: tokens.completionTokens,
       });
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-      const modelRecalledIds = Array.isArray(parsed.recalledIds) ? parsed.recalledIds : [];
       const remoteRecalledIds = remoteMemories.map((memory) => memory.memId);
       return res.json({
-        ...parsed,
-        recalledIds: [...new Set([...remoteRecalledIds, ...modelRecalledIds])],
+        ...validated,
+        reply: validated.reply.trim().slice(0, 12000),
+        suggestedFix: validated.suggestedFix.trim().slice(0, 4000),
+        recalledIds: [...new Set([...remoteRecalledIds, ...validated.recalledIds])],
+        memoryStatus: recallResult.success ? "available" : "unavailable",
+        memoryError: recallResult.error || null,
+        memoryCount: remoteMemories.length,
       });
     } catch (err) {
       return handleGroqError(res, err, {
@@ -670,10 +744,11 @@ async function startServer() {
         return res.status(400).json({ error: "Test Name and code/scenario are required.", code: "INVALID_INPUT" });
       }
 
-      const remoteMemories = await recallWorkspaceMemories(
+      const recallResult = await recallWorkspaceMemories(
         req,
         `${testName || ""} ${errorLog || ""} ${code || ""}`
       );
+      const remoteMemories = recallResult.memories;
       const combinedMemories = mergeMemoryContext(remoteMemories, memories);
       const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title} (${m.source || "Hindsight"}) — ${m.body}`)
@@ -790,7 +865,8 @@ async function startServer() {
         return res.status(400).json({ error: "Input content is required.", code: "INVALID_INPUT" });
       }
 
-      const remoteMemories = await recallWorkspaceMemories(req, content);
+      const recallResult = await recallWorkspaceMemories(req, content);
+      const remoteMemories = recallResult.memories;
       const combinedMemories = mergeMemoryContext(remoteMemories, memories);
       const memoryContext = combinedMemories
         .map((m) => `- ${m.memId}: ${m.title}. ${m.body}${m.fix ? ` Fix: ${m.fix}` : ""}`)
@@ -914,10 +990,11 @@ async function startServer() {
         relatedTest?: string;
       };
 
-      const remoteMemories = await recallWorkspaceMemories(
+      const recallResult = await recallWorkspaceMemories(
         req,
         `${bugId || ""} ${title || ""} ${description || ""} ${relatedTest || ""}`
       );
+      const remoteMemories = recallResult.memories;
       const memoryContext = remoteMemories
         .map((memory) => `- ${memory.memId}: ${memory.title}. ${memory.body} Fix: ${memory.fix || "N/A"}`)
         .join("\n");
