@@ -86,6 +86,12 @@ function handleGroqError(
   meta: { userId?: string | null; endpoint: string; model: string; startedAt: number }
 ) {
   const message = err instanceof Error ? err.message : "Unknown AI service error";
+  if (meta.endpoint === "/api/ai/diagnose") {
+    console.error("[AI_DIAGNOSE] provider failure", {
+      message,
+      elapsedMs: Math.round(performance.now() - meta.startedAt),
+    });
+  }
   const statusMatch = message.match(/\b(400|401|403|404|429|500|502|503)\b/);
   const status = statusMatch ? Number(statusMatch[1]) : 502;
   const code =
@@ -140,6 +146,26 @@ async function startServer() {
   app.use(express.json({ limit: "15mb" }));
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
+
+  // Temporary production diagnostics for the AI review path. Never log cookies,
+  // request bodies, API keys, or user-supplied source code.
+  app.use((req, res, next) => {
+    if (req.path !== "/api/ai/diagnose") return next();
+    const requestStartedAt = Date.now();
+    console.info("[AI_DIAGNOSE] request", {
+      method: req.method,
+      origin: req.headers.origin || null,
+      hasSessionCookie: Boolean(req.cookies?.[SESSION_COOKIE_NAME]),
+      contentLength: req.headers["content-length"] || null,
+    });
+    res.on("finish", () => {
+      console.info("[AI_DIAGNOSE] response", {
+        status: res.statusCode,
+        durationMs: Date.now() - requestStartedAt,
+      });
+    });
+    next();
+  });
 
   const server = http.createServer(app);
   server.headersTimeout = 15_000;
