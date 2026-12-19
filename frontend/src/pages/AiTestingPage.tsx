@@ -1239,16 +1239,18 @@ export function AiTestingPage() {
                           : "Suggested Fix Unverified (rerun pass required)"}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleDraftBug}
-                      className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-on-surface hover:border-secondary transition-colors duration-state-change"
-                    >
-                      <Bug className="w-3.5 h-3.5 text-error" aria-hidden="true" />
-                      <span className="font-label text-label-md">
-                        {draftedBugId ? `View ${draftedBugId} →` : "Draft Bug Report"}
-                      </span>
-                    </button>
+                    {execState === "PotentialIssues" && (
+                      <button
+                        type="button"
+                        onClick={handleDraftBug}
+                        className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-elevated border border-outline text-on-surface hover:border-secondary transition-colors duration-state-change"
+                      >
+                        <Bug className="w-3.5 h-3.5 text-error" aria-hidden="true" />
+                        <span className="font-label text-label-md">
+                          {draftedBugId ? `View ${draftedBugId} →` : "Draft Bug Report"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
