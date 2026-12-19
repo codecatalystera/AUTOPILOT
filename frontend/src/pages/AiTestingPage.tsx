@@ -495,6 +495,16 @@ export function AiTestingPage() {
     abortRef.current?.abort();
   };
 
+  const handleCodeChange = (nextCode: string) => {
+    setCode(nextCode);
+    setFinding(EMPTY_FINDING);
+    setExecState("Empty");
+    setApiErrorDetail(null);
+    setCopiedFix(false);
+    setDraftedBugId(null);
+    setRememberNotice(null);
+  };
+
   const handleClear = () => {
     setTestName("");
     setErrorLog("");
@@ -505,7 +515,6 @@ export function AiTestingPage() {
     setRememberNotice(null);
     setValidationError(null);
     setApiErrorDetail(null);
-    setRememberNotice(null);
     setExecState("Empty");
     setDurationLabel("—");
   };
@@ -540,7 +549,7 @@ export function AiTestingPage() {
         "const existing = await db.orders.findByEventId(event.id);",
         `${finding.suggestedFix}\n  const existing = await db.orders.findByEventId(event.id);`
       );
-      setCode(updated !== code ? updated : `${finding.suggestedFix}\n\n${code}`);
+      handleCodeChange(updated !== code ? updated : `${finding.suggestedFix}\n\n${code}`);
       setErrorLog("");
     }
   };
@@ -901,8 +910,8 @@ export function AiTestingPage() {
           contextLabel="Live Hindsight Recall for Current Task"
           applyLabel="Apply to Editor"
           onApplyFix={(fix) => {
-            if (!code.includes(fix)) {
-              setCode((prev) => `${fix}\n\n${prev}`);
+            if (fix.trim() && !code.includes(fix)) {
+              handleCodeChange(`${fix}\n\n${code}`);
             }
           }}
           onOpenMemoryCenter={() => navigate("memory-center")}
@@ -1018,7 +1027,7 @@ export function AiTestingPage() {
                 aria-invalid={Boolean(validationError) && !code.trim()}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value);
+                  handleCodeChange(e.target.value);
                   if (validationError) setValidationError(null);
                 }}
                 onKeyDown={(e) => {
