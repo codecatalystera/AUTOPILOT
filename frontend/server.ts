@@ -577,6 +577,7 @@ async function startServer() {
       const { prompt, code, memories } = req.body as {
         prompt?: string;
         code?: string;
+        memories?: Array<{ memId: string; title: string; body: string; fix?: string; source?: string }>;
       };
 
       if (!prompt || !prompt.trim()) {
