@@ -20,6 +20,7 @@ export function TestHistoryPage() {
         const mapped: TestRun[] = data.runs.map((item: any) => ({
           id: "SERVER-" + String(item.id).slice(0, 8),
           serverRunId: String(item.id),
+          targetProfile: item.targetProfile === "internal" || item.targetProfile === "external" ? item.targetProfile : undefined,
           name: typeof item.suiteName === "string" ? item.suiteName : "Generated Suite",
           executedAt: typeof item.executedAt === "string" ? new Date(item.executedAt).toLocaleString() : "Unknown",
           type: "Generated Suite",
@@ -301,7 +302,7 @@ export function TestHistoryPage() {
                     {selectedRun.id} · {selectedRun.name}
                   </h3>
                   <p className="font-mono text-mono-sm text-text-secondary">
-                    {selectedRun.executedAt} · {selectedRun.type} · Duration {selectedRun.duration}
+                    {selectedRun.executedAt} · {selectedRun.type}{selectedRun.targetProfile ? " · " + selectedRun.targetProfile + " target" : ""} · Duration {selectedRun.duration}
                   </p>
                 </div>
               </div>
