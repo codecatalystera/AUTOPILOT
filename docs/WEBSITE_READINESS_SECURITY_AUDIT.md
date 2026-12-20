@@ -45,6 +45,12 @@ AUTOPILOT QA is currently a browser-based software QA workspace. The Apple App S
 - Production error responses from the Hindsight backend use safe messages.
 - AI prompts explicitly distinguish possible findings from executed tests and treat recalled memory as untrusted reference data.
 
+## Scaling and operational security notes
+
+- Frontend login/AI/WebSocket rate limits and backend Hindsight workspace limits are process-local in-memory controls. They bound abuse within one running instance, but do not provide a shared limit across multiple instances and reset on process restart. Before horizontal scaling or exposing higher-risk endpoints broadly, move these limits to a shared atomic store and test distributed behavior.
+- The Test Generator currently returns AI-suggested cases; the UI itself reports that backend test execution is not available. Do not present readiness as a passing test run. Add a sandboxed execution service with strict resource/time/network isolation before executing untrusted submitted code.
+- Keep source code, passwords, tokens, cookies and provider keys out of logs. Continue to verify that diagnostic errors returned to the browser are sanitized.
+
 ## Security improvements added in PR #30
 
 - Add baseline response headers to frontend and backend: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `X-Permitted-Cross-Domain-Policies`.
