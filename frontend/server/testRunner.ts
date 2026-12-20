@@ -422,7 +422,7 @@ async function executeRequest(
       statusCode: 0,
       expectedStatus: request.expect.status,
       passed: false,
-      detail: message.includes("Timeout") || message.includes("timed out")
+      detail: message.toLowerCase().includes("timeout") || message.toLowerCase().includes("timed out")
         ? "Request timed out."
         : message.startsWith("A required server-side test secret")
           ? message
@@ -487,7 +487,8 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
       );
       if (!result.passed) {
         caseStatus = result.detail === "Request timed out." ? "Timeout" :
-          result.detail.startsWith("Request path is outside") ? "Blocked" : "Failed";
+          result.detail.startsWith("Request path is outside") ||
+          result.detail.startsWith("A required server-side test secret") ? "Blocked" : "Failed";
         detail = result.detail;
         break;
       }
