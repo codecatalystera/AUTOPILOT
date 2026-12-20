@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
+import { applySecurityHeaders } from "./server/securityHeaders.ts";
 import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
@@ -143,6 +144,10 @@ function extractUsageTokens(interaction: unknown): {
 async function startServer() {
   const app = express();
   app.set("trust proxy", 1);
+  app.use((req, res, next) => {
+    applySecurityHeaders(res, isProduction && req.secure);
+    next();
+  });
   app.use(express.json({ limit: "15mb" }));
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
