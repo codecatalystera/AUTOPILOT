@@ -49,6 +49,7 @@ export function TestGeneratorPage() {
     "Test whether a registered user can log in with the correct password and cannot log in with an incorrect password. Include rate-limiting and SQL injection checks."
   );
   const [suiteName, setSuiteName] = useState("No suite generated");
+  const [targetMode, setTargetMode] = useState<"self" | "external">("self");
   const [cases, setCases] = useState<GeneratedCase[]>([]);
   const [generating, setGenerating] = useState(false);
   const [executionBusy, setExecutionBusy] = useState(false);
@@ -159,7 +160,7 @@ export function TestGeneratorPage() {
     setExecutionBusy(true);
     setActiveStep(3);
     setConsoleStatus("Running");
-    setConsoleOutput(`> Submitting ${selectedCases.length} selected case(s) to the authenticated API test runner...\n> The runner only calls the server-configured target and allowlisted paths.`);
+    setConsoleOutput(`> Submitting ${selectedCases.length} selected case(s) to the authenticated API test runner...\n> Target profile: ${targetMode === "self" ? "AUTOPILOT QA" : "External staging API"}\n> Requests are restricted to the selected server-configured profile.`);
 
     try {
       const response = await fetch("/api/runner/execute", {
@@ -168,6 +169,7 @@ export function TestGeneratorPage() {
         body: JSON.stringify({
           suiteName,
           projectId: activeProject.id,
+          targetMode,
           cases: selectedCases.map(({ id, title, executionPlan }) => ({ id, title, executionPlan })),
         }),
       });
@@ -375,6 +377,28 @@ export function TestGeneratorPage() {
               placeholder={`Enter ${activeTab.toLowerCase()} specification...`}
               className="w-full p-gutter-md rounded bg-surface border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Execution target</span>
+                <select
+                  value={targetMode}
+                  onChange={(event) => setTargetMode(event.target.value as "self" | "external")}
+                  disabled={executionBusy}
+                  className="w-full p-gutter-sm rounded bg-surface border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary"
+                >
+                  <option value="self">AUTOPILOT QA — self-test</option>
+                  <option value="external">External staging API</option>
+                </select>
+              </label>
+              <div className="rounded bg-surface-secondary border border-outline p-gutter-sm">
+                <p className="font-label text-label-md text-on-surface">Isolated target profile</p>
+                <p className="font-body text-body-sm text-text-secondary">
+                  {targetMode === "self"
+                    ? "Uses the AUTOPILOT app origin and self-test allowlist."
+                    : "Uses the server-configured external staging origin and its separate allowlist and secrets."}
+                </p>
+              </div>
+            </div>
 
             {genError && (
               <p role="alert" className="font-body text-body-sm text-warning">
