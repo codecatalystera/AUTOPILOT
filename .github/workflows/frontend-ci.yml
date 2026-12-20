@@ -34,6 +34,8 @@ jobs:
         run: npm run test:security
       - name: Diagnosis relevance regression tests
         run: npm run test:diagnosis
+      - name: API test runner security and behavior tests
+        run: npm run test:runner
       - name: Type-check
         run: npm run lint
       - name: Build production frontend
