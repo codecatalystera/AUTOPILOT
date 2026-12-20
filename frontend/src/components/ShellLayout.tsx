@@ -583,13 +583,13 @@ export function ShellLayout({
 
         {/* Main Workspace Content */}
         <main id="main-content" tabIndex={-1} className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
-          <section aria-label="Page guide" className="rounded-lg border border-secondary/30 bg-surface-card px-gutter-md py-gutter-md">
+          <section aria-labelledby="page-guide-title" className="rounded-lg border border-secondary/30 bg-surface-card px-gutter-md py-gutter-md">
             <div className="flex items-start gap-gutter-sm">
               <div className="mt-0.5 rounded-md bg-primary-container p-2 text-secondary" aria-hidden="true">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="font-title text-title-md text-on-surface">What is this page for?</h2>
+                <h2 id="page-guide-title" className="font-title text-title-md text-on-surface">What is this page for?</h2>
                 <p className="mt-1 font-body text-body-sm text-text-secondary">{guide.purpose}</p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <div>
