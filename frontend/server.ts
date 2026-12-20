@@ -493,13 +493,30 @@ async function startServer() {
       const runnerEnv = {
         NODE_ENV: process.env["NODE_ENV"],
         QA_RUNNER_TARGET_URL: targetMode === "self"
-          ? process.env["APP_URL"]
+          ? process.env["QA_RUNNER_SELF_TARGET_URL"]
           : process.env["QA_RUNNER_EXTERNAL_TARGET_URL"],
         QA_RUNNER_ALLOWED_PATH_PREFIXES: targetMode === "self"
-          ? (process.env["QA_RUNNER_SELF_ALLOWED_PATH_PREFIXES"] || "/api/health,/api/auth")
+          ? (process.env["QA_RUNNER_SELF_ALLOWED_PATH_PREFIXES"] || "/api/health,/api/auth/providers,/api/auth/session")
           : process.env["QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES"],
         ...isolatedSecrets,
       };
+      const configuredTarget = runnerEnv.QA_RUNNER_TARGET_URL?.trim();
+      const productionOrigin = process.env["APP_URL"]?.trim();
+      const externalOrigin = process.env["QA_RUNNER_EXTERNAL_TARGET_URL"]?.trim();
+      if (configuredTarget && productionOrigin) {
+        try {
+          if (new URL(configuredTarget).origin === new URL(productionOrigin).origin) {
+            return res.status(400).json({ success: false, error: "Test execution is blocked because the selected target is the production application. Configure a dedicated staging deployment.", code: "PRODUCTION_TARGET_BLOCKED" });
+          }
+        } catch { /* executeTestSuite reports invalid target configuration. */ }
+      }
+      if (targetMode === "self" && configuredTarget && externalOrigin) {
+        try {
+          if (new URL(configuredTarget).origin === new URL(externalOrigin).origin) {
+            return res.status(400).json({ success: false, error: "Self and external test profiles must use different staging origins.", code: "TARGET_PROFILE_COLLISION" });
+          }
+        } catch { /* executeTestSuite reports invalid target configuration. */ }
+      }
       const result = await executeTestSuite({ suiteName, cases, env: runnerEnv });
       result.logs.unshift("Target profile: " + (targetMode === "self" ? "AUTOPILOT QA" : "External staging API"));
       const runId = crypto.randomUUID();
