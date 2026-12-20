@@ -40,20 +40,32 @@ Email/password registrations require a configured Resend provider (`RESEND_API_K
 
 The authenticated `POST /api/runner/execute` route accepts up to five selected cases. Each executable case contains a declarative `executionPlan.requests` array (1–8 sequential requests per case). Supported methods are GET and POST. Assertions can check the HTTP status and a simple JSON path using `equals`, `contains`, or `exists`.
 
-Before enabling execution on a deployment, configure:
+The Test Generator provides two isolated target profiles:
+
+- **Internal** — AUTOPILOT QA's own isolated staging deployment.
+- **External** — a separately pre-approved external API staging deployment.
+
+Configure each profile independently on the frontend server. The browser may select a profile, but cannot submit a hostname, change its allowlist, or access the other profile's secrets.
 
 ```dotenv
-QA_RUNNER_TARGET_URL="https://your-isolated-staging.example"
-QA_RUNNER_ALLOWED_PATH_PREFIXES="/api/auth/login,/api/health"
-QA_RUNNER_SECRET_LOGIN_USERNAME="staging-test-user"
-QA_RUNNER_SECRET_LOGIN_PASSWORD="staging-test-password"
+QA_RUNNER_INTERNAL_TARGET_URL="https://autopilot-internal-staging.example"
+QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES="/api/auth,/api/health"
+QA_RUNNER_INTERNAL_SECRET_LOGIN_USERNAME="internal-staging-user"
+QA_RUNNER_INTERNAL_SECRET_LOGIN_PASSWORD="internal-staging-password"
+
+QA_RUNNER_EXTERNAL_TARGET_URL="https://partner-api-staging.example"
+QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES="/v2/auth,/v2/health"
+QA_RUNNER_EXTERNAL_SECRET_LOGIN_USERNAME="external-staging-user"
+QA_RUNNER_EXTERNAL_SECRET_LOGIN_PASSWORD="external-staging-password"
 ```
 
-The target must be an HTTPS origin with no path, query, or embedded credentials in production. Allowed paths are exact prefixes; all other paths are blocked before any network request. Authentication and API-key headers must use server-side secret placeholders. If the target, allowlist, API contract, or referenced secret is missing, the case is reported as **Blocked** rather than marked as passed. Rate-limit, SQL-injection, and other negative/security test cases must be run against a disposable staging environment.
+Targets must be HTTPS origins with no path, query, or embedded credentials in production. Allowed paths are exact prefixes; all other paths are blocked before a network request. Credentials stay server-side and must be referenced in plans as `{{secret:NAME}}`. Internal profile secrets use only the `QA_RUNNER_INTERNAL_SECRET_*` namespace; external profile secrets use `QA_RUNNER_EXTERNAL_SECRET_*` (legacy `QA_RUNNER_SECRET_*` variables remain external-only for compatibility). No user-supplied target URL is accepted.
 
-The runner records each attempt in the SQLite `test_runs` table. `GET /api/runner/history?projectId=<project>` returns only the authenticated user's records for that project. Keep the existing persistent-disk configuration enabled for durable history.
+The runner executes declarative HTTP requests only; it does not execute submitted source code, shell commands, or model-generated scripts. Missing target configuration, allowlists, request contracts, or secrets produce **Blocked**, never a fabricated pass. Rate-limit, SQL-injection, and other destructive or negative security cases must run only against disposable staging accounts and data.
 
-Run its automated checks with `npm run test:runner`; the full frontend test suite is `npm test`.
+The runner records attempts in SQLite `test_runs`; history is scoped to the authenticated user and project. The current Render Free service does not provide persistent disks, so durable history still requires a persistent storage migration or a supported persistent-disk deployment.
+
+Run automated checks with `npm run test:runner`; the full frontend test suite is `npm test`.
 
 ## Environment variables
 
