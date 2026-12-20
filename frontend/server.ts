@@ -454,9 +454,11 @@ async function startServer() {
       return res.status(413).json({ success: false, error: "Test execution payload exceeds the 64 KB limit.", code: "PAYLOAD_TOO_LARGE" });
     }
     const rawCases = req.body?.cases;
-    const targetProfile = req.body?.targetProfile === "internal" || req.body?.targetProfile === "external"
-      ? req.body.targetProfile
-      : "external";
+    const requestedProfile = req.body?.targetProfile;
+    if (requestedProfile !== undefined && requestedProfile !== "internal" && requestedProfile !== "external") {
+      return res.status(400).json({ success: false, error: "targetProfile must be internal or external.", code: "INVALID_TARGET_PROFILE" });
+    }
+    const targetProfile = requestedProfile === "internal" ? "internal" : "external";
 
     if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
