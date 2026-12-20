@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { executeTestSuite } from "./testRunner.ts";
+import { executeTestSuite, type TestExecutionPlan } from "./testRunner.ts";
 
 const configuredEnv = {
   NODE_ENV: "test",
@@ -10,7 +10,7 @@ const configuredEnv = {
   QA_RUNNER_SECRET_PASSWORD: "test-only-password"
 };
 
-const plan = {
+const plan: TestExecutionPlan = {
   requests: [{
     method: "POST",
     path: "/api/auth/login",
@@ -124,7 +124,7 @@ test("blocks arbitrary methods and unsafe absolute paths", async () => {
     suiteName: "bad",
     cases: [{
       id: "1", title: "delete",
-      executionPlan: { requests: [{ method: "DELETE", path: "/api/auth", expect: { status: 200 } }] }
+      executionPlan: { requests: [{ method: "DELETE", path: "/api/auth", expect: { status: 200 } }] } as unknown as TestExecutionPlan
     }],
     env: configuredEnv
   });
