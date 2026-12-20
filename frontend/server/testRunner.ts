@@ -83,6 +83,7 @@ const FORBIDDEN_HEADERS = new Set([
   "transfer-encoding", "proxy-authorization", "origin", "referer"
 ]);
 const SECRET_REFERENCE = /^\{\{secret:([A-Z][A-Z0-9_]{1,63})\}\}$/;
+const AUTHORIZATION_SECRET_REFERENCE = /^(?:Bearer\s+)?\{\{secret:[A-Z][A-Z0-9_]{1,63}\}\}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -188,6 +189,7 @@ function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[]
       !item.path.startsWith("/") ||
       item.path.startsWith("//") ||
       item.path.includes("\\") ||
+      item.path.includes("?") ||
       item.path.includes("#") ||
       item.path.includes("..") ||
       /%2e|%2f|%5c/i.test(item.path)
@@ -230,8 +232,14 @@ function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[]
         ) {
           return { valid: false, reason: "Request contains a disallowed or invalid header: " + name + "." };
         }
-        if ((lowerName === "authorization" || lowerName === "x-api-key") && !SECRET_REFERENCE.test(value)) {
-          return { valid: false, reason: "Authentication headers must use a server-side {{secret:NAME}} reference." };
+        if (
+          lowerName === "authorization" &&
+          !AUTHORIZATION_SECRET_REFERENCE.test(value)
+        ) {
+          return { valid: false, reason: "Authorization headers must use a server-side {{secret:NAME}} reference (optionally prefixed with Bearer)." };
+        }
+        if (lowerName === "x-api-key" && !SECRET_REFERENCE.test(value)) {
+          return { valid: false, reason: "API-key headers must use a server-side {{secret:NAME}} reference." };
         }
       }
     }
