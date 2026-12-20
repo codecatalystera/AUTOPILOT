@@ -161,6 +161,18 @@ function resolveSecrets(value: unknown, env: RunnerEnvironment): unknown {
   return value;
 }
 
+function containsUnreferencedSecret(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((item) => containsUnreferencedSecret(item));
+  if (!isRecord(value)) return false;
+  for (const [key, child] of Object.entries(value)) {
+    if (/password|passwd|token|secret|api[_-]?key|authorization|cookie/i.test(key)) {
+      if (typeof child !== "string" || !SECRET_REFERENCE.test(child)) return true;
+    }
+    if (containsUnreferencedSecret(child)) return true;
+  }
+  return false;
+}
+
 function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[] } | { valid: false; reason: string } {
   if (!isRecord(plan) || !Array.isArray(plan.requests) || plan.requests.length < 1 || plan.requests.length > MAX_REQUESTS_PER_CASE) {
     return { valid: false, reason: "No valid executable request plan was supplied. Add the exact API method, path, request, and expected response to the specification." };
@@ -222,6 +234,9 @@ function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[]
           return { valid: false, reason: "Authentication headers must use a server-side {{secret:NAME}} reference." };
         }
       }
+    }
+    if (item.body !== undefined && containsUnreferencedSecret(item.body)) {
+      return { valid: false, reason: "Sensitive request fields must use server-side {{secret:NAME}} references." };
     }
     if (item.body !== undefined && item.method === "GET") {
       return { valid: false, reason: "GET requests cannot include a request body." };
@@ -334,6 +349,11 @@ async function executeRequest(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
 
+    const contentLength = Number(response.headers.get("content-length") || "0");
+    if (contentLength > MAX_RESPONSE_BODY_BYTES) {
+      throw new Error("Target response exceeded the 64 KB limit.");
+    }
+    const responseText = await readBoundedResponse(response);
     if (response.status !== request.expect.status) {
       return {
         method: request.method,
@@ -344,12 +364,6 @@ async function executeRequest(
         detail: "Expected HTTP " + request.expect.status + " but received HTTP " + response.status + "."
       };
     }
-
-    const contentLength = Number(response.headers.get("content-length") || "0");
-    if (contentLength > MAX_RESPONSE_BODY_BYTES) {
-      throw new Error("Target response exceeded the 64 KB limit.");
-    }
-    const responseText = await readBoundedResponse(response);
     if (request.expect.jsonPath) {
       const text = responseText;
       let parsed: unknown;
@@ -495,8 +509,12 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
       totalRequestsUsed += 1;
       const result = await executeRequest(request, config.target, config.allowedPrefixes, env, fetchImpl);
       requestResults.push(result);
+      const requestOutcome = result.passed ? "Passed" :
+        result.detail === "Request timed out." ? "Timeout" :
+        result.detail.startsWith("Request path is outside") ||
+        result.detail.startsWith("A required server-side test secret") ? "Blocked" : "Failed";
       logs.push(
-        "[" + (result.passed ? "Passed" : "Failed") + "] " +
+        "[" + requestOutcome + "] " +
         title + ": " + request.method + " " + result.path +
         " -> HTTP " + (result.statusCode || "no response") +
         " (expected " + result.expectedStatus + "). " + result.detail
