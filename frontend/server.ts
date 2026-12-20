@@ -1082,6 +1082,9 @@ async function startServer() {
           category: typeof item.category === "string" && validCategories.has(item.category)
             ? item.category
             : "Edge Case",
+          executionPlan: item.executionPlan && typeof item.executionPlan === "object" && !Array.isArray(item.executionPlan)
+            ? item.executionPlan
+            : null,
         }))
         .filter((item) => item.title && item.expected)
         .slice(0, 5);
