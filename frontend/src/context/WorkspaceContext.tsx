@@ -897,6 +897,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     });
     if (newRun.status === "Running") {
       addActivity("Run Started", "secondary", `${newRun.name} submitted to backend.`);
+    } else if (newRun.status === "Blocked") {
+      addActivity("Test Blocked", "secondary", `${newRun.name} could not run because execution prerequisites were missing.`);
     } else {
       addActivity(
         newRun.status === "Passed" ? "Test Passed" : "Test Failed",
@@ -918,11 +920,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const runName = patch.name || existing?.name || id;
       const runDur = patch.duration || existing?.duration || "—";
       const runIssues = patch.issues ?? existing?.issues ?? 0;
-      addActivity(
-        patch.status === "Passed" ? "Test Passed" : "Test Failed",
-        patch.status === "Passed" ? "success" : "error",
-        `${runName} (${runDur}) finished with ${runIssues} issues.`
-      );
+      if (patch.status === "Blocked") {
+        addActivity("Test Blocked", "secondary", `${runName} could not run because execution prerequisites were missing.`);
+      } else {
+        addActivity(
+          patch.status === "Passed" ? "Test Passed" : "Test Failed",
+          patch.status === "Passed" ? "success" : "error",
+          `${runName} (`${runDur}`) finished with `${runIssues}` issues.`
+        );
+      }
     }
   };
 
