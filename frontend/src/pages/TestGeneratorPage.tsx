@@ -99,7 +99,7 @@ export function TestGeneratorPage() {
 
       const generated = Array.isArray(data.cases) ? data.cases : [];
       const validCases = generated.filter(
-        (item: unknown): item is { title: string; expected: string; category?: CaseCategory } =>
+        (item: unknown): item is { title: string; expected: string; category?: CaseCategory; executionPlan?: unknown } =>
           Boolean(
             item &&
             typeof item === "object" &&
