@@ -215,6 +215,7 @@ export function ShellLayout({
 
   return (
     <div className="min-h-screen flex bg-surface text-on-surface">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-surface-card focus:px-4 focus:py-3 focus:text-on-surface focus:ring-2 focus:ring-secondary">Skip to main content</a>
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-surface/80 lg:hidden"
@@ -581,7 +582,7 @@ export function ShellLayout({
         </header>
 
         {/* Main Workspace Content */}
-        <main className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
           <section aria-label="Page guide" className="rounded-lg border border-secondary/30 bg-surface-card px-gutter-md py-gutter-md">
             <div className="flex items-start gap-gutter-sm">
               <div className="mt-0.5 rounded-md bg-primary-container p-2 text-secondary" aria-hidden="true">
