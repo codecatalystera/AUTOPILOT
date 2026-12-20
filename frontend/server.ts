@@ -450,6 +450,9 @@ async function startServer() {
     const auth = getAuthFromRequest(req);
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
     const suiteName = typeof req.body?.suiteName === "string" ? req.body.suiteName.trim().slice(0, 120) : "";
+    if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > 65_536) {
+      return res.status(413).json({ success: false, error: "Test execution payload exceeds the 64 KB limit.", code: "PAYLOAD_TOO_LARGE" });
+    }
     const rawCases = req.body?.cases;
 
     if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
@@ -468,7 +471,7 @@ async function startServer() {
         title: typeof candidate.title === "string" ? candidate.title.slice(0, 300) : "Untitled test",
         executionPlan: candidate.executionPlan ?? null
       };
-    });
+    }) as Parameters<typeof executeTestSuite>[0]["cases"];
 
     const result = await executeTestSuite({ suiteName, cases, env: process.env });
     const runId = crypto.randomUUID();
