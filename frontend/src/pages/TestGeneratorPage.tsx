@@ -3,7 +3,7 @@ import { BookmarkCheck, Bot, Play, Sparkles, Terminal, Wand2 } from "lucide-reac
 import { HindsightSuggestionCard } from "../components/HindsightSuggestionCard";
 import { ShellLayout } from "../components/ShellLayout";
 import { useWorkspace } from "../context/WorkspaceContext";
-import { MISSING_BACKEND_CAPABILITIES } from "../utils/codeRunner";
+import { TestExecutionPlan, TestStatus } from "../types";
 
 type SourceTab = "Natural Language" | "Source Code" | "API Docs" | "Feature Spec";
 type CaseCategory = "Positive" | "Negative" | "Security" | "Boundary" | "Edge Case";
@@ -14,6 +14,7 @@ interface GeneratedCase {
   expected: string;
   category: CaseCategory;
   selected: boolean;
+  executionPlan: TestExecutionPlan | null;
 }
 
 const SOURCE_TABS: SourceTab[] = ["Natural Language", "Source Code", "API Docs", "Feature Spec"];
@@ -40,6 +41,7 @@ export function TestGeneratorPage() {
     navigate,
     incrementRetrieval,
     confirmSaveMemory,
+    addTestRun,
     suggestSolutionForTask,
   } = useWorkspace();
   const [activeTab, setActiveTab] = useState<SourceTab>("Natural Language");
@@ -49,10 +51,11 @@ export function TestGeneratorPage() {
   const [suiteName, setSuiteName] = useState("No suite generated");
   const [cases, setCases] = useState<GeneratedCase[]>([]);
   const [generating, setGenerating] = useState(false);
+  const [executionBusy, setExecutionBusy] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
 
   const [activeStep, setActiveStep] = useState<number>(2);
-  const [consoleStatus, setConsoleStatus] = useState<"Ready" | "Running" | "Completed" | "Error">(
+  const [consoleStatus, setConsoleStatus] = useState<"Ready" | "Running" | "Completed" | "Blocked" | "Error">(
     "Ready"
   );
   const [consoleOutput, setConsoleOutput] = useState<string>(
@@ -121,6 +124,9 @@ export function TestGeneratorPage() {
             ? item.category
             : "Positive",
           selected: true,
+          executionPlan: item.executionPlan && typeof item.executionPlan === "object" && Array.isArray((item.executionPlan as TestExecutionPlan).requests)
+            ? item.executionPlan as TestExecutionPlan
+            : null,
         }))
       );
       setSuiteName(typeof data.suiteName === "string" && data.suiteName.trim()
@@ -128,7 +134,7 @@ export function TestGeneratorPage() {
         : "AI Generated Suite");
       setConsoleStatus("Ready");
       setConsoleOutput(
-        `> Received ${validCases.length} test cases from /api/ai/generate-tests.\n> Source type: ${activeTab}\n> These are AI-generated suggestions, not executed tests.\n> Backend test execution is not available yet.`
+        `> Received ${validCases.length} test cases from /api/ai/generate-tests.\n> Source type: ${activeTab}\n> These are AI-generated suggestions, not executed tests.\n> Only cases with explicit API request plans can be executed.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to generate test cases.";
@@ -146,20 +152,64 @@ export function TestGeneratorPage() {
     setCases((prev) => prev.map((c) => (c.id === id ? { ...c, selected: !c.selected } : c)));
   };
 
-  const handleRunSelected = () => {
+  const handleRunSelected = async () => {
     const selectedCases = cases.filter((c) => c.selected);
-    if (selectedCases.length === 0) return;
+    if (selectedCases.length === 0 || executionBusy) return;
 
+    setExecutionBusy(true);
     setActiveStep(3);
-    setConsoleStatus("Error");
-    setConsoleOutput(
-      [
-        `> Execution was not started for "${suiteName}".`,
-        `> Blocked: ${MISSING_BACKEND_CAPABILITIES.testRunner.endpoint} is not implemented.`,
-        `> Selected cases: ${selectedCases.length}.`,
-        "> No test run was created and no pass/fail result was recorded.",
-      ].join("\n")
-    );
+    setConsoleStatus("Running");
+    setConsoleOutput(`> Submitting ${selectedCases.length} selected case(s) to the authenticated API test runner...\n> The runner only calls the server-configured target and allowlisted paths.`);
+
+    try {
+      const response = await fetch("/api/runner/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          suiteName,
+          projectId: activeProject.id,
+          cases: selectedCases.map(({ id, title, executionPlan }) => ({ id, title, executionPlan })),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.success !== true) {
+        throw new Error(data?.error || `Test execution request failed (HTTP ${response.status}).`);
+      }
+
+      const validStatuses: TestStatus[] = ["Passed", "Failed", "Blocked", "Timeout"];
+      const status: TestStatus = validStatuses.includes(data.status) ? data.status : "Blocked";
+      const logs = Array.isArray(data.logs) ? data.logs.filter((line: unknown): line is string => typeof line === "string") : [];
+      const durationMs = Number.isFinite(data.durationMs) ? Math.max(0, Number(data.durationMs)) : 0;
+      const summary = typeof data.summary === "string" ? data.summary : "Runner returned no summary.";
+      const failed = Number.isInteger(data.failed) ? Math.max(0, data.failed) : 0;
+      const serverRunId = typeof data.runId === "string" ? data.runId : undefined;
+
+      addTestRun({
+        name: suiteName,
+        type: "Generated Suite",
+        status,
+        duration: durationMs + " ms",
+        issues: failed,
+        summary,
+        logs,
+        serverRunId,
+      });
+
+      setConsoleStatus(status === "Passed" ? "Completed" : status === "Blocked" ? "Blocked" : "Error");
+      setConsoleOutput([
+        `> Server recorded run: ${serverRunId || "ID unavailable"}`,
+        `> Result: ${status}`,
+        `> ${summary}`,
+        `> Duration: ${durationMs} ms`,
+        ...logs,
+      ].join("\n"));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not execute the selected tests.";
+      setConsoleStatus("Error");
+      setConsoleOutput(`> Execution request failed.\n> ${message}\n> No passing result was recorded.`);
+    } finally {
+      setExecutionBusy(false);
+    }
   };
 
   const handleConfirmSaveSuite = async () => {
@@ -387,12 +437,12 @@ export function TestGeneratorPage() {
               </div>
               <button
                 type="button"
-                disabled={selectedCount === 0}
-                onClick={handleRunSelected}
+                disabled={selectedCount === 0 || executionBusy}
+                onClick={() => void handleRunSelected()}
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary text-on-secondary hover:opacity-90 disabled:opacity-50 transition-opacity duration-state-change"
               >
                 <Play className="w-4 h-4" aria-hidden="true" />
-                <span className="font-label text-label-md">Check Execution Readiness ({selectedCount})</span>
+                <span className="font-label text-label-md">{executionBusy ? "Executing..." : `Execute Selected Tests (${selectedCount})`}</span>
               </button>
             </header>
 
@@ -416,6 +466,9 @@ export function TestGeneratorPage() {
                     <span className="flex flex-col gap-gutter-xs">
                       <span className="font-title text-title-md text-on-surface">{tc.title}</span>
                       <span className="font-body text-body-sm text-text-secondary">{tc.expected}</span>
+                      <span className="font-label text-label-sm text-text-muted">
+                        {tc.executionPlan ? `${tc.executionPlan.requests.length} executable API request(s)` : "Execution plan missing — add the exact API endpoint and expected response"}
+                      </span>
                     </span>
                   </label>
                   <span
@@ -444,6 +497,8 @@ export function TestGeneratorPage() {
                     ? "text-running"
                     : consoleStatus === "Error"
                     ? "text-error"
+                    : consoleStatus === "Blocked"
+                    ? "text-warning"
                     : "text-success"
                 }`}
               >
