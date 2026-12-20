@@ -25,12 +25,35 @@ The Express server exposes `/api/ai/agent`, `/api/ai/diagnose`, `/api/ai/generat
 ## Important integration boundaries
 
 - AI-generated findings are hypotheses for developer review, not proof of defects in a running application.
-- AI code review and generated test cases do not execute the submitted application. The isolated test runner endpoint is not implemented yet.
-- Submitted source code is analyzed as text; this project does not execute untrusted code in a sandbox.
+- AI-generated test cases are suggestions until a real runner executes their explicit API request plans.
+- The API runner executes declarative GET/POST requests only. It never evaluates uploaded source code, shell commands, JavaScript, or model-generated scripts.
+- Runner requests use only the server-configured `QA_RUNNER_TARGET_URL` and comma-separated `QA_RUNNER_ALLOWED_PATH_PREFIXES`. Client requests cannot supply a hostname or override the allowlist. Redirects are not followed, request/response bodies are size-limited, runs are rate-limited, and results are scoped to the authenticated user and project.
+- Configure the runner against an isolated STAGING target only. Do not aim SQL-injection or rate-limit tests at production accounts or production data. AI plans must include an explicit relative endpoint, HTTP method, request fields, and expected status; the model is instructed to leave `executionPlan` null rather than invent missing API details.
+- Keep test credentials server-side as `QA_RUNNER_SECRET_<NAME>` variables. Reference them in a request plan with placeholders such as `{{secret:LOGIN_USERNAME}}` and `{{secret:LOGIN_PASSWORD}}`; values are substituted server-side and are not included in runner logs or result records. Do not put actual passwords, tokens, or keys in the prompt.
+- Completed, failed, timed-out, and blocked execution records are stored in the frontend SQLite database and shown in Test History. Attach a Render persistent disk and set `AUTOPILOT_DATA_DIR` to retain that history across redeploys.
 - Hindsight Retain, Recall, and Reflect use authenticated server-to-server workspace routes. Confirmed memories are retained remotely first; the browser copy is only a local mirror. AI assistant, test generation, diagnosis, and root-cause requests include scoped remote recall when Hindsight is configured.
 - Configure HTTPS, a strong unique `AUTH_SESSION_SECRET`, a strong `ADMIN_TEAM_CODE`, `ADMIN_TEAM_COLOR_ANSWER`, TOTP, OAuth callback URLs, and persistent database storage before public deployment.
 
 Email/password registrations require a configured Resend provider (`RESEND_API_KEY` and `EMAIL_FROM`) so verification links can be delivered. Google OAuth can be used when the provider confirms the user's email address.
+
+## Generated API test execution
+
+The authenticated `POST /api/runner/execute` route accepts up to five selected cases. Each executable case contains a declarative `executionPlan.requests` array (1–8 sequential requests per case). Supported methods are GET and POST. Assertions can check the HTTP status and a simple JSON path using `equals`, `contains`, or `exists`.
+
+Before enabling execution on a deployment, configure:
+
+```dotenv
+QA_RUNNER_TARGET_URL="https://your-isolated-staging.example"
+QA_RUNNER_ALLOWED_PATH_PREFIXES="/api/auth/login,/api/health"
+QA_RUNNER_SECRET_LOGIN_USERNAME="staging-test-user"
+QA_RUNNER_SECRET_LOGIN_PASSWORD="staging-test-password"
+```
+
+The target must be an HTTPS origin with no path, query, or embedded credentials in production. Allowed paths are exact prefixes; all other paths are blocked before any network request. Authentication and API-key headers must use server-side secret placeholders. If the target, allowlist, API contract, or referenced secret is missing, the case is reported as **Blocked** rather than marked as passed. Rate-limit, SQL-injection, and other negative/security test cases must be run against a disposable staging environment.
+
+The runner records each attempt in the SQLite `test_runs` table. `GET /api/runner/history?projectId=<project>` returns only the authenticated user's records for that project. Keep the existing persistent-disk configuration enabled for durable history.
+
+Run its automated checks with `npm run test:runner`; the full frontend test suite is `npm test`.
 
 ## Environment variables
 
