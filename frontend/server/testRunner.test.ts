@@ -104,6 +104,31 @@ test("blocks missing required secrets without sending a request", async () => {
   assert.equal(calls, 0);
 });
 
+test("blocks literal passwords and tokens in request bodies before making a network call", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "login",
+    cases: [{
+      id: "sensitive",
+      title: "literal password",
+      executionPlan: {
+        requests: [{
+          method: "POST",
+          path: "/api/auth/login",
+          body: { email: "person@example.test", password: "plain-text-secret" },
+          expect: { status: 401 }
+        }]
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => { calls += 1; return new Response("{}", { status: 401 }); }
+  });
+  assert.equal(result.status, "Blocked");
+  assert.equal(result.cases[0].status, "Blocked");
+  assert.equal(calls, 0);
+  assert.doesNotMatch(JSON.stringify(result), /plain-text-secret/);
+});
+
 test("records an actual HTTP assertion mismatch as failed", async () => {
   const result = await executeTestSuite({
     suiteName: "login",
