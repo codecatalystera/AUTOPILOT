@@ -473,19 +473,32 @@ async function startServer() {
       };
     }) as Parameters<typeof executeTestSuite>[0]["cases"];
 
-    const result = await executeTestSuite({ suiteName, cases, env: process.env });
-    const runId = crypto.randomUUID();
-    const executedAt = new Date().toISOString();
+    try {
+      const result = await executeTestSuite({ suiteName, cases, env: process.env });
+      const runId = crypto.randomUUID();
+      const executedAt = new Date().toISOString();
 
-    db.prepare(
-      "INSERT INTO test_runs (id, user_id, project_id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).run(
-      runId, auth.user.id, projectId, suiteName, result.status, result.durationMs,
-      result.failed, result.summary, JSON.stringify(result.cases), JSON.stringify(result.logs), executedAt
-    );
+      db.prepare(
+        "INSERT INTO test_runs (id, user_id, project_id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(
+        runId, auth.user.id, projectId, suiteName, result.status, result.durationMs,
+        result.failed, result.summary, JSON.stringify(result.cases), JSON.stringify(result.logs), executedAt
+      );
 
-    return res.status(200).json({ success: true, runId, suiteName, projectId, executedAt, ...result });
+      return res.status(200).json({ success: true, runId, suiteName, projectId, executedAt, ...result });
+    } catch (error) {
+      console.error("Test runner failed:", {
+        userId: auth.user.id,
+        projectId,
+        message: error instanceof Error ? error.message : "Unknown runner error"
+      });
+      return res.status(500).json({
+        success: false,
+        error: "The test run could not be completed or recorded. No passing result was returned.",
+        code: "RUNNER_FAILURE"
+      });
+    }
   });
 
   app.get("/api/runner/history", requireAuth, (req, res) => {
