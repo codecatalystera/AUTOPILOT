@@ -185,6 +185,24 @@ export function ShellLayout({
     ));
   };
 
+  const pageGuide: Record<string, { purpose: string; action: string; next: string }> = {
+    overview: { purpose: "Run or inspect checks for your website or application.", action: "Choose the code or URL you want to check, then start a review.", next: "Review the findings and decide what needs fixing." },
+    "ai-testing": { purpose: "Review a piece of code or a reported problem with AI.", action: "Paste the code, error message, or steps that reproduce the problem, then ask for a review.", next: "Read the suggestions. An AI review is not the same as running the code." },
+    "test-generator": { purpose: "Create a checklist of tests from a feature description, code, or API documentation.", action: "Choose the input type, describe what should work, and select Generate Test Cases.", next: "Review the suggested cases. They are not run until a real test runner executes them." },
+    "test-history": { purpose: "See the results of tests that have actually been run.", action: "Search or filter the list, then open a test run to inspect its result.", next: "Use failed results to investigate a problem. Sample records are examples only." },
+    "bug-intelligence": { purpose: "Investigate why a test or feature may have failed.", action: "Choose a real bug or failure and select Root Cause Analysis.", next: "Treat AI explanations as possibilities until logs or a repeatable test confirm them." },
+    "bug-reports": { purpose: "Keep track of problems found while testing your website or application.", action: "Create a report for a problem you can reproduce, or open a report to review it.", next: "Update its status after the problem has been checked and fixed." },
+    "bug-detail": { purpose: "Review one reported problem and its supporting evidence.", action: "Check the reproduction steps, expected result, actual result, and suggested fix.", next: "Only confirm a fix after testing it. Save confirmed knowledge to Memory Center." },
+    "memory-center": { purpose: "Save and find useful lessons from previous testing and confirmed fixes.", action: "Save a clear note after a fix is verified, or search for an earlier solution.", next: "Recall and review saved notes before applying them to another issue." },
+    settings: { purpose: "Manage your developer profile and workspace preferences.", action: "Choose the profile or account setting you want to update.", next: "Save your changes and check the confirmation message." },
+    analytics: { purpose: "View a summary of testing activity and quality trends.", action: "Choose the project and review the available charts and metrics.", next: "Use the trends to decide which areas need more testing." },
+  };
+  const guide = pageGuide[currentPage] || {
+    purpose: "Manage this part of your AUTOPILOT QA workspace.",
+    action: "Review the options on this page and choose the task you need.",
+    next: "Follow the result shown on screen before moving to another page.",
+  };
+
   return (
     <div className="min-h-screen flex bg-surface text-on-surface">
       {mobileOpen && (
@@ -554,6 +572,27 @@ export function ShellLayout({
 
         {/* Main Workspace Content */}
         <main className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+          <section aria-label="Page guide" className="rounded-lg border border-secondary/30 bg-surface-card px-gutter-md py-gutter-md">
+            <div className="flex items-start gap-gutter-sm">
+              <div className="mt-0.5 rounded-md bg-primary-container p-2 text-secondary" aria-hidden="true">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-title text-title-md text-on-surface">What is this page for?</h2>
+                <p className="mt-1 font-body text-body-sm text-text-secondary">{guide.purpose}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <p className="font-label text-label-sm text-secondary">What to do</p>
+                    <p className="mt-0.5 font-body text-body-sm text-on-surface">{guide.action}</p>
+                  </div>
+                  <div>
+                    <p className="font-label text-label-sm text-secondary">What happens next</p>
+                    <p className="mt-0.5 font-body text-body-sm text-on-surface">{guide.next}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
           {children}
         </main>
       </div>
