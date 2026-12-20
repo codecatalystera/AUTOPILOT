@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { History, Info, Terminal, X } from "lucide-react";
 import { ShellLayout } from "../components/ShellLayout";
 import { useWorkspace } from "../context/WorkspaceContext";
@@ -6,6 +6,42 @@ import { TestRun } from "../types";
 
 export function TestHistoryPage() {
   const { testRuns, globalSearch, navigate, currentUser, activeProject } = useWorkspace();
+  const [serverRuns, setServerRuns] = useState<TestRun[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/runner/history?projectId=" + encodeURIComponent(activeProject.id))
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Test history could not be loaded.");
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled || data?.success !== true || !Array.isArray(data.runs)) return;
+        const mapped: TestRun[] = data.runs.map((item: any) => ({
+          id: "SERVER-" + String(item.id).slice(0, 8),
+          serverRunId: String(item.id),
+          name: typeof item.suiteName === "string" ? item.suiteName : "Generated Suite",
+          executedAt: typeof item.executedAt === "string" ? new Date(item.executedAt).toLocaleString() : "Unknown",
+          type: "Generated Suite",
+          status: ["Passed", "Failed", "Blocked", "Timeout"].includes(item.status) ? item.status : "Blocked",
+          duration: Math.max(0, Number(item.durationMs) || 0) + " ms",
+          issues: Math.max(0, Number(item.issues) || 0),
+          summary: typeof item.summary === "string" ? item.summary : "",
+          logs: Array.isArray(item.logs) ? item.logs.filter((line: unknown): line is string => typeof line === "string") : [],
+        }));
+        setServerRuns(mapped);
+      })
+      .catch(() => {
+        if (!cancelled) setServerRuns([]);
+      });
+    return () => { cancelled = true; };
+  }, [activeProject.id, currentUser.email]);
+
+  const allRuns = useMemo(() => {
+    const persistedIds = new Set(serverRuns.map((run) => run.serverRunId).filter(Boolean));
+    const localOnly = testRuns.filter((run) => !run.serverRunId || !persistedIds.has(run.serverRunId));
+    return [...serverRuns, ...localOnly];
+  }, [serverRuns, testRuns]);
   const [emptyPreview, setEmptyPreview] = useState(false);
   const isDemoWorkspace = ["dhanraj@codecatalyst.dev", "codecatalystera@gmail.com"].includes(currentUser.email.toLowerCase()) && activeProject.id === "proj-core";
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -14,13 +50,13 @@ export function TestHistoryPage() {
   const [page, setPage] = useState(1);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const selectedRun: TestRun | null =
-    selectedRunId ? testRuns.find((r) => r.id === selectedRunId) || null : null;
+    selectedRunId ? allRuns.find((r) => r.id === selectedRunId) || null : null;
 
   const pageSize = 5;
 
   const filtered = useMemo(() => {
     const q = (localSearch || globalSearch).trim().toLowerCase();
-    const list = testRuns.filter((run) => {
+    const list = allRuns.filter((run) => {
       const okStatus = statusFilter === "all" || run.status === statusFilter;
       const okQuery =
         !q ||
@@ -30,7 +66,7 @@ export function TestHistoryPage() {
       return okStatus && okQuery;
     });
     return sortOrder === "oldest" ? [...list].reverse() : list;
-  }, [testRuns, statusFilter, sortOrder, localSearch, globalSearch]);
+  }, [allRuns, statusFilter, sortOrder, localSearch, globalSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -38,13 +74,14 @@ export function TestHistoryPage() {
 
   const statusPillClass = (status: TestRun["status"]) => {
     if (status === "Passed") return "bg-surface-elevated border-success text-success";
-    if (status === "Failed") return "bg-surface border-error text-error";
+    if (status === "Failed" || status === "Timeout") return "bg-surface border-error text-error";
+    if (status === "Blocked") return "bg-surface-secondary border-warning text-warning";
     return "bg-surface-secondary border-running text-running";
   };
 
   return (
     <ShellLayout breadcrumbLabel="Test History" searchPlaceholder="Search test runs...">
-      {isDemoWorkspace && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Demo records: these seeded test-history entries are examples, not evidence of test execution against your application.</div>}
+      {isDemoWorkspace && <div role="note" className="rounded border border-warning bg-surface-secondary px-gutter-md py-gutter-sm text-body-sm text-text-secondary">Seeded sample records are examples. Entries with a SERVER run ID are results recorded by the authenticated API runner.</div>}
       {/* Header */}
       <section className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
@@ -108,6 +145,8 @@ export function TestHistoryPage() {
                   <option value="Passed">Passed</option>
                   <option value="Failed">Failed</option>
                   <option value="Running">Running</option>
+                  <option value="Blocked">Blocked</option>
+                  <option value="Timeout">Timeout</option>
                 </select>
               </label>
 
