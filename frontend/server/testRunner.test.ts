@@ -99,7 +99,7 @@ test("blocks missing required secrets without sending a request", async () => {
     env: { ...configuredEnv, QA_RUNNER_SECRET_PASSWORD: "" },
     fetchImpl: async () => { calls += 1; return new Response("{}"); }
   });
-  assert.equal(result.cases[0].status, "Failed");
+  assert.equal(result.cases[0].status, "Blocked");
   assert.equal(result.cases[0].detail.includes("PASSWORD"), true);
   assert.equal(calls, 0);
 });
