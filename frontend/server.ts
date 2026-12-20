@@ -450,6 +450,9 @@ async function startServer() {
     const auth = getAuthFromRequest(req);
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
     const suiteName = typeof req.body?.suiteName === "string" ? req.body.suiteName.trim().slice(0, 120) : "";
+    const targetMode = req.body?.targetMode === "self" || req.body?.targetMode === "external"
+      ? req.body.targetMode as "self" | "external"
+      : null;
     if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > 65_536) {
       return res.status(413).json({ success: false, error: "Test execution payload exceeds the 64 KB limit.", code: "PAYLOAD_TOO_LARGE" });
     }
@@ -458,6 +461,9 @@ async function startServer() {
     if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
       return res.status(400).json({ success: false, error: "A valid projectId is required.", code: "INVALID_PROJECT" });
+    }
+    if (!targetMode) {
+      return res.status(400).json({ success: false, error: "Choose a self or external staging target.", code: "INVALID_TARGET_MODE" });
     }
     if (!suiteName || !Array.isArray(rawCases) || rawCases.length < 1 || rawCases.length > 5) {
       return res.status(400).json({ success: false, error: "suiteName and 1–5 selected test cases are required.", code: "INVALID_INPUT" });
@@ -474,7 +480,28 @@ async function startServer() {
     }) as Parameters<typeof executeTestSuite>[0]["cases"];
 
     try {
-      const result = await executeTestSuite({ suiteName, cases, env: process.env });
+      // Select exactly one server-owned target profile. Secrets from the other
+      // profile are deliberately not passed into the runner environment.
+      const secretPrefix = targetMode === "self"
+        ? "QA_RUNNER_SELF_SECRET_"
+        : "QA_RUNNER_EXTERNAL_SECRET_";
+      const isolatedSecrets = Object.fromEntries(
+        Object.entries(process.env)
+          .filter(([key, value]) => key.startsWith(secretPrefix) && typeof value === "string" && value.length > 0)
+          .map(([key, value]) => ["QA_RUNNER_SECRET_" + key.slice(secretPrefix.length), value])
+      );
+      const runnerEnv = {
+        NODE_ENV: process.env["NODE_ENV"],
+        QA_RUNNER_TARGET_URL: targetMode === "self"
+          ? process.env["APP_URL"]
+          : process.env["QA_RUNNER_EXTERNAL_TARGET_URL"],
+        QA_RUNNER_ALLOWED_PATH_PREFIXES: targetMode === "self"
+          ? (process.env["QA_RUNNER_SELF_ALLOWED_PATH_PREFIXES"] || "/api/health,/api/auth")
+          : process.env["QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES"],
+        ...isolatedSecrets,
+      };
+      const result = await executeTestSuite({ suiteName, cases, env: runnerEnv });
+      result.logs.unshift("Target profile: " + (targetMode === "self" ? "AUTOPILOT QA" : "External staging API"));
       const runId = crypto.randomUUID();
       const executedAt = new Date().toISOString();
 
