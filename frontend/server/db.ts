@@ -367,6 +367,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
     project_id TEXT NOT NULL,
+    target_profile TEXT NOT NULL DEFAULT 'external' CHECK(target_profile IN ('internal', 'external')),
     suite_name TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('Passed', 'Failed', 'Blocked', 'Timeout')),
     duration_ms INTEGER NOT NULL DEFAULT 0,
@@ -414,6 +415,11 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
 `);
+
+const testRunColumns = db.prepare("PRAGMA table_info(test_runs)").all() as Array<{ name: string }>;
+if (!testRunColumns.some((column) => column.name === "target_profile")) {
+  db.exec("ALTER TABLE test_runs ADD COLUMN target_profile TEXT NOT NULL DEFAULT 'external'");
+}
 
 export interface PersistedAuthState {
   teamCodeSalt: string;
