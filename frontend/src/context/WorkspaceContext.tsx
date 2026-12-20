@@ -926,7 +926,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         addActivity(
           patch.status === "Passed" ? "Test Passed" : "Test Failed",
           patch.status === "Passed" ? "success" : "error",
-          `${runName} (`${runDur}`) finished with `${runIssues}` issues.`
+          `${runName} (${runDur}) finished with ${runIssues} issues.`
         );
       }
     }
