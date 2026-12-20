@@ -582,7 +582,7 @@ export function ShellLayout({
         </header>
 
         {/* Main Workspace Content */}
-        <main id="main-content" tabIndex={-1} className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+        <main id="main-content" aria-describedby="page-guide-title" tabIndex={-1} className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
           <section aria-labelledby="page-guide-title" className="rounded-lg border border-secondary/30 bg-surface-card px-gutter-md py-gutter-md">
             <div className="flex items-start gap-gutter-sm">
               <div className="mt-0.5 rounded-md bg-primary-container p-2 text-secondary" aria-hidden="true">
