@@ -485,7 +485,7 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
     }
 
     const plan = validatePlan(testCase?.executionPlan);
-    if (!plan.valid) {
+    if (plan.valid === false) {
       results.push({
         id: caseId,
         title,
@@ -559,5 +559,5 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
   const durationMs = Math.max(0, now() - startedAt);
   const summary = passed + " passed, " + failed + " failed, " + blocked + " blocked.";
   logs.unshift("> " + summary + " Total duration: " + durationMs + " ms.");
-  return { status, durationMs, passed, failed, blocked, cases: results, logs };
+  return { status, durationMs, passed, failed, blocked, cases: results, logs, summary };
 }
