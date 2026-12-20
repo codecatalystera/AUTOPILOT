@@ -73,7 +73,8 @@ interface RunnerOptions {
 
 const MAX_CASES = 5;
 const MAX_REQUESTS_PER_CASE = 8;
-const REQUEST_TIMEOUT_MS = 6_000;
+const REQUEST_TIMEOUT_MS = 2_500;
+const MAX_TOTAL_REQUESTS = 10;
 const MAX_REQUEST_BODY_BYTES = 10_000;
 const MAX_RESPONSE_BODY_BYTES = 64_000;
 const ALLOWED_HEADERS = new Set(["accept", "content-type", "authorization", "x-api-key"]);
@@ -344,12 +345,13 @@ async function executeRequest(
       };
     }
 
+    const contentLength = Number(response.headers.get("content-length") || "0");
+    if (contentLength > MAX_RESPONSE_BODY_BYTES) {
+      throw new Error("Target response exceeded the 64 KB limit.");
+    }
+    const responseText = await readBoundedResponse(response);
     if (request.expect.jsonPath) {
-      const contentLength = Number(response.headers.get("content-length") || "0");
-      if (contentLength > MAX_RESPONSE_BODY_BYTES) {
-        throw new Error("Target response exceeded the 64 KB limit.");
-      }
-      const text = await readBoundedResponse(response);
+      const text = responseText;
       let parsed: unknown;
       try {
         parsed = JSON.parse(text);
@@ -441,6 +443,7 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
 
   const results: CaseResult[] = [];
   const logs: string[] = [];
+  let totalRequestsUsed = 0;
 
   for (const testCase of cases) {
     const caseStartedAt = now();
@@ -476,7 +479,20 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
     const requestResults: RequestResult[] = [];
     let caseStatus: ExecutionStatus = "Passed";
     let detail = "All configured API assertions passed.";
+    if (plan.requests.length > MAX_TOTAL_REQUESTS - totalRequestsUsed) {
+      results.push({
+        id: caseId,
+        title,
+        status: "Blocked",
+        durationMs: 0,
+        detail: "The suite request budget is exhausted. Split this suite or reduce the number of requests.",
+        requests: []
+      });
+      logs.push("[Blocked] " + title + ": suite request budget exhausted.");
+      continue;
+    }
     for (const request of plan.requests) {
+      totalRequestsUsed += 1;
       const result = await executeRequest(request, config.target, config.allowedPrefixes, env, fetchImpl);
       requestResults.push(result);
       logs.push(
