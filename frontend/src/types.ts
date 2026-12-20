@@ -83,6 +83,7 @@ export interface TestRun {
   logs?: string[];
   relatedBugId?: string;
   serverRunId?: string;
+  targetProfile?: "internal" | "external";
 }
 
 export type BugSeverity = "Critical" | "High" | "Medium" | "Low";
