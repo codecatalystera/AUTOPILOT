@@ -12,9 +12,9 @@ export interface CodePreset {
 export const MISSING_BACKEND_CAPABILITIES = {
   testRunner: {
     endpoint: "POST /api/runner/execute",
-    purpose: "Execute submitted code inside an isolated, time-limited server container/sandbox (never in the browser).",
-    requestShape: "{ testName, language, target, code, timeoutMs, projectId }",
-    responseShape: "{ status: 'Passed' | 'Failed' | 'Timeout', durationMs, fileLine, errorMessage, logs[], tests[] }",
+    purpose: "Execute declarative HTTP tests against a server-configured staging origin and allowlisted API paths. Arbitrary source code is never evaluated.",
+    requestShape: "{ suiteName, projectId, cases: [{ id, title, executionPlan: { requests } | null }] }",
+    responseShape: "{ runId, status: 'Passed' | 'Failed' | 'Blocked' | 'Timeout', durationMs, cases[], logs[] }",
   },
   hindsightSave: {
     endpoint: "POST /api/hindsight/memories",
