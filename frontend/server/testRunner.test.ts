@@ -204,3 +204,64 @@ test("does not follow redirects", async () => {
   assert.equal(redirectMode, "manual");
   assert.equal(result.cases[0].status, "Failed");
 });
+
+test("keeps internal and external target origins and secrets isolated", async () => {
+  const captured: string[] = [];
+  const env = {
+    NODE_ENV: "test",
+    QA_RUNNER_INTERNAL_TARGET_URL: "https://internal-staging.example.test",
+    QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES: "/api/auth",
+    QA_RUNNER_INTERNAL_SECRET_USERNAME: "internal-qa-user",
+    QA_RUNNER_INTERNAL_SECRET_PASSWORD: "internal-only-password",
+    QA_RUNNER_EXTERNAL_TARGET_URL: "https://partner-staging.example.test",
+    QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES: "/v2/login",
+    QA_RUNNER_EXTERNAL_SECRET_USERNAME: "external-qa-user",
+    QA_RUNNER_EXTERNAL_SECRET_PASSWORD: "external-only-password"
+  };
+  const internal = await executeTestSuite({
+    suiteName: "internal auth",
+    targetProfile: "internal",
+    cases: [{ id: "internal", title: "internal login", executionPlan: plan }],
+    env,
+    fetchImpl: async (url, init) => {
+      captured.push(String(url), String(init?.body || ""));
+      return new Response(JSON.stringify({ success: false }), { status: 401 });
+    }
+  });
+  assert.equal(internal.status, "Passed");
+  assert.match(captured[0], /^https:\/\/internal-staging\.example\.test/);
+  assert.match(captured[1], /internal-qa-user/);
+  assert.doesNotMatch(captured[1], /external-qa-user|external-only-password/);
+  assert.doesNotMatch(JSON.stringify(internal), /internal-only-password/);
+
+  const external = await executeTestSuite({
+    suiteName: "external auth",
+    targetProfile: "external",
+    cases: [{ id: "external", title: "external login", executionPlan: {
+      requests: [{ method: "POST", path: "/v2/login", body: { username: "{{secret:USERNAME}}", password: "{{secret:PASSWORD}}" }, expect: { status: 401 } }]
+    } }],
+    env,
+    fetchImpl: async (url, init) => {
+      captured.push(String(url), String(init?.body || ""));
+      return new Response("{}", { status: 401 });
+    }
+  });
+  assert.equal(external.status, "Passed");
+  assert.match(captured[2], /^https:\/\/partner-staging\.example\.test/);
+  assert.match(captured[3], /external-qa-user/);
+  assert.doesNotMatch(captured[3], /internal-qa-user|internal-only-password/);
+});
+
+test("internal profile never falls back to legacy external runner secrets or target", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "internal should stay isolated",
+    targetProfile: "internal",
+    cases: [{ id: "1", title: "login", executionPlan: plan }],
+    env: configuredEnv,
+    fetchImpl: async () => { calls += 1; return new Response("{}", { status: 401 }); }
+  });
+  assert.equal(result.status, "Blocked");
+  assert.equal(calls, 0);
+  assert.match(result.cases[0].detail, /Internal runner is not configured/);
+});
