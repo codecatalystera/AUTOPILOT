@@ -63,9 +63,12 @@ interface RunnerEnvironment {
   [key: string]: string | undefined;
 }
 
+export type RunnerTargetProfile = "internal" | "external";
+
 interface RunnerOptions {
   suiteName: string;
   cases: RunnerCaseInput[];
+  targetProfile?: RunnerTargetProfile;
   env?: RunnerEnvironment;
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -89,16 +92,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function getRunnerConfig(env: RunnerEnvironment) {
-  const rawTarget = env.QA_RUNNER_TARGET_URL?.trim();
-  const allowedPrefixes = (env.QA_RUNNER_ALLOWED_PATH_PREFIXES || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+function getRunnerConfig(env: RunnerEnvironment, profile: RunnerTargetProfile) {
+  const profilePrefix = profile === "internal" ? "QA_RUNNER_INTERNAL_" : "QA_RUNNER_EXTERNAL_";
+  const rawTarget = env[profilePrefix + "TARGET_URL"]?.trim() ||
+    (profile === "external" ? env.QA_RUNNER_TARGET_URL?.trim() : undefined);
+  const configuredPrefixes = env[profilePrefix + "ALLOWED_PATH_PREFIXES"] ||
+    (profile === "external" ? env.QA_RUNNER_ALLOWED_PATH_PREFIXES : undefined) || "";
+  const allowedPrefixes = configuredPrefixes.split(",").map((value) => value.trim()).filter(Boolean);
+  const secretPrefix = profilePrefix + "SECRET_";
+  const legacySecretPrefix = profile === "external" ? "QA_RUNNER_SECRET_" : undefined;
 
   if (!rawTarget || allowedPrefixes.length === 0) {
     return {
-      error: "Runner is not configured. Set QA_RUNNER_TARGET_URL and QA_RUNNER_ALLOWED_PATH_PREFIXES on the server."
+      error: profile === "internal"
+        ? "Internal runner is not configured. Set QA_RUNNER_INTERNAL_TARGET_URL and QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES on the server."
+        : "External runner is not configured. Set QA_RUNNER_EXTERNAL_TARGET_URL and QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES on the server."
     } as const;
   }
 
@@ -106,7 +114,7 @@ function getRunnerConfig(env: RunnerEnvironment) {
   try {
     target = new URL(rawTarget);
   } catch {
-    return { error: "QA_RUNNER_TARGET_URL must be a valid absolute URL." } as const;
+    return { error: "Runner target must be a valid absolute URL." } as const;
   }
 
   const isLocalTarget = target.hostname === "localhost" || target.hostname === "127.0.0.1" || target.hostname === "[::1]";
@@ -131,11 +139,11 @@ function getRunnerConfig(env: RunnerEnvironment) {
       prefix.includes("#") ||
       prefix.includes("\\")
     ) {
-      return { error: "QA_RUNNER_ALLOWED_PATH_PREFIXES contains an invalid path prefix." } as const;
+      return { error: "Runner allowlist contains an invalid path prefix." } as const;
     }
   }
 
-  return { target, allowedPrefixes } as const;
+  return { target, allowedPrefixes, secretPrefix, legacySecretPrefix } as const;
 }
 
 function isAllowedPath(pathname: string, prefixes: string[]): boolean {
@@ -145,19 +153,25 @@ function isAllowedPath(pathname: string, prefixes: string[]): boolean {
   });
 }
 
-function resolveSecrets(value: unknown, env: RunnerEnvironment): unknown {
+function resolveSecrets(
+  value: unknown,
+  env: RunnerEnvironment,
+  secretPrefix: string,
+  legacySecretPrefix?: string
+): unknown {
   if (typeof value === "string") {
     return value.replace(/\{\{secret:([A-Z][A-Z0-9_]{1,63})\}\}/g, (_match, name: string) => {
-      const secret = env["QA_RUNNER_SECRET_" + name];
+      const secret = env[secretPrefix + name] ||
+        (legacySecretPrefix ? env[legacySecretPrefix + name] : undefined);
       if (typeof secret !== "string" || !secret) {
         throw new Error("A required server-side test secret is not configured: " + name);
       }
       return secret;
     });
   }
-  if (Array.isArray(value)) return value.map((item) => resolveSecrets(item, env));
+  if (Array.isArray(value)) return value.map((item) => resolveSecrets(item, env, secretPrefix, legacySecretPrefix));
   if (isRecord(value)) {
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolveSecrets(child, env)]));
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolveSecrets(child, env, secretPrefix, legacySecretPrefix)]));
   }
   return value;
 }
@@ -309,6 +323,8 @@ async function executeRequest(
   target: URL,
   allowedPrefixes: string[],
   env: RunnerEnvironment,
+  secretPrefix: string,
+  legacySecretPrefix: string | undefined,
   fetchImpl: typeof fetch
 ): Promise<RequestResult> {
   let url: URL;
@@ -336,11 +352,11 @@ async function executeRequest(
   }
 
   try {
-    const resolvedHeaders = resolveSecrets(request.headers || {}, env) as Record<string, string>;
+    const resolvedHeaders = resolveSecrets(request.headers || {}, env, secretPrefix, legacySecretPrefix) as Record<string, string>;
     const headers = new Headers(resolvedHeaders);
     let body: string | undefined;
     if (request.body !== undefined) {
-      const resolvedBody = resolveSecrets(request.body, env);
+      const resolvedBody = resolveSecrets(request.body, env, secretPrefix, legacySecretPrefix);
       body = JSON.stringify(resolvedBody);
       if (new TextEncoder().encode(body).byteLength > MAX_REQUEST_BODY_BYTES) {
         throw new Error("Resolved request body exceeds the 10 KB limit.");
@@ -460,7 +476,8 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
   const startedAt = now();
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || fetch;
-  const config = getRunnerConfig(env);
+  const targetProfile: RunnerTargetProfile = options.targetProfile || "external";
+  const config = getRunnerConfig(env, targetProfile);
   const cases = Array.isArray(options.cases) ? options.cases.slice(0, MAX_CASES) : [];
 
   const results: CaseResult[] = [];
@@ -515,7 +532,15 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
     }
     for (const request of plan.requests) {
       totalRequestsUsed += 1;
-      const result = await executeRequest(request, config.target, config.allowedPrefixes, env, fetchImpl);
+      const result = await executeRequest(
+        request,
+        config.target,
+        config.allowedPrefixes,
+        env,
+        config.secretPrefix,
+        config.legacySecretPrefix,
+        fetchImpl
+      );
       requestResults.push(result);
       const requestOutcome = result.passed ? "Passed" :
         result.detail === "Request timed out." ? "Timeout" :
