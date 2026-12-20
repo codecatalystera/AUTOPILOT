@@ -52,6 +52,7 @@ export function TestGeneratorPage() {
   const [cases, setCases] = useState<GeneratedCase[]>([]);
   const [generating, setGenerating] = useState(false);
   const [executionBusy, setExecutionBusy] = useState(false);
+  const [targetProfile, setTargetProfile] = useState<"internal" | "external">("internal");
   const [genError, setGenError] = useState<string | null>(null);
 
   const [activeStep, setActiveStep] = useState<number>(2);
@@ -159,7 +160,7 @@ export function TestGeneratorPage() {
     setExecutionBusy(true);
     setActiveStep(3);
     setConsoleStatus("Running");
-    setConsoleOutput(`> Submitting ${selectedCases.length} selected case(s) to the authenticated API test runner...\n> The runner only calls the server-configured target and allowlisted paths.`);
+    setConsoleOutput(`> Submitting ${selectedCases.length} selected case(s) to the isolated ${targetProfile} target...\n> The server chooses the target and allowlisted paths; the browser cannot override either.`);
 
     try {
       const response = await fetch("/api/runner/execute", {
@@ -168,6 +169,7 @@ export function TestGeneratorPage() {
         body: JSON.stringify({
           suiteName,
           projectId: activeProject.id,
+          targetProfile,
           cases: selectedCases.map(({ id, title, executionPlan }) => ({ id, title, executionPlan })),
         }),
       });
@@ -435,6 +437,19 @@ export function TestGeneratorPage() {
                   {suiteName} — select cases to queue for backend execution
                 </p>
               </div>
+              <label className="flex items-center gap-gutter-xs">
+                <span className="font-label text-label-sm text-text-secondary">Target:</span>
+                <select
+                  value={targetProfile}
+                  onChange={(event) => setTargetProfile(event.target.value as "internal" | "external")}
+                  disabled={executionBusy}
+                  aria-label="Test target profile"
+                  className="px-gutter-sm py-gutter-xs rounded bg-surface-secondary border border-outline text-body-sm text-on-surface"
+                >
+                  <option value="internal">AUTOPILOT QA (internal staging)</option>
+                  <option value="external">External API (approved staging)</option>
+                </select>
+              </label>
               <button
                 type="button"
                 disabled={selectedCount === 0 || executionBusy}
