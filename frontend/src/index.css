@@ -127,7 +127,7 @@ html:not(.dark) {
   --color-primary-container: #EDE9FE;
   --color-on-primary-container: #4C1D95;
   --color-secondary: #0891B2;
-  --color-on-secondary: #FFFFFF;
+  --color-on-secondary: #0F172A;
   --color-secondary-container: #CFFAFE;
   --color-on-secondary-container: #155E75;
   --color-text-secondary: #475569;
@@ -333,4 +333,17 @@ html.dark .bg-surface-sidebar {
 }
 @media (prefers-reduced-motion: reduce) {
   #root main, #root main > * { animation: none !important; }
+}
+
+
+/* Respect operating-system motion preferences for accessibility. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

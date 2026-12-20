@@ -2,9 +2,15 @@ import express from "express";
 import healthRoutes from "./routes/health.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
 import memoryRoutes from "./routes/memory.routes.js";
+import { applySecurityHeaders } from "./security/security-headers.js";
 
 const app = express();
 
+app.set("trust proxy", 1);
+app.use((req, res, next) => {
+  applySecurityHeaders(res, process.env.NODE_ENV === "production" && req.secure);
+  next();
+});
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 
@@ -19,7 +25,7 @@ app.use("/api/memory", memoryRoutes);
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`
+    message: `Route not found: ${req.method} ${req.path}`
   });
 });
 
