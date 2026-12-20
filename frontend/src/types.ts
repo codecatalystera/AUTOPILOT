@@ -49,7 +49,27 @@ export interface ProjectWorkspace {
   environment: string;
 }
 
-export type TestStatus = "Passed" | "Failed" | "Running";
+export type TestStatus = "Passed" | "Failed" | "Running" | "Blocked" | "Timeout";
+
+export interface TestHttpAssertion {
+  status: number;
+  jsonPath?: string;
+  equals?: string | number | boolean | null;
+  contains?: string;
+  exists?: boolean;
+}
+
+export interface TestHttpRequest {
+  method: "GET" | "POST";
+  path: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+  expect: TestHttpAssertion;
+}
+
+export interface TestExecutionPlan {
+  requests: TestHttpRequest[];
+}
 
 export interface TestRun {
   id: string;
@@ -62,6 +82,7 @@ export interface TestRun {
   summary?: string;
   logs?: string[];
   relatedBugId?: string;
+  serverRunId?: string;
 }
 
 export type BugSeverity = "Critical" | "High" | "Medium" | "Low";

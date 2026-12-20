@@ -363,6 +363,24 @@ db.exec(`
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS test_runs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    suite_name TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('Passed', 'Failed', 'Blocked', 'Timeout')),
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    issues INTEGER NOT NULL DEFAULT 0,
+    summary TEXT NOT NULL DEFAULT '',
+    cases_json TEXT NOT NULL DEFAULT '[]',
+    logs_json TEXT NOT NULL DEFAULT '[]',
+    executed_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_test_runs_user_project_executed
+    ON test_runs(user_id, project_id, executed_at DESC);
+
   CREATE TABLE IF NOT EXISTS feedback_submissions (
     id TEXT PRIMARY KEY,
     user_id TEXT,

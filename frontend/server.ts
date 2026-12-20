@@ -1,5 +1,6 @@
 import "dotenv/config";
 import http from "node:http";
+import crypto from "node:crypto";
 import { isIP } from "node:net";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,9 +9,10 @@ import cookieParser from "cookie-parser";
 import { applySecurityHeaders } from "./server/securityHeaders.ts";
 import express from "express";
 import { WebSocket, WebSocketServer } from "ws";
+import { executeTestSuite } from "./server/testRunner.ts";
 import { registerAdminRoutes } from "./server/adminRoutes.ts";
 import { checkRateLimit, getAuthFromRequest, registerAuthRoutes, requireAuth } from "./server/authRoutes.ts";
-import { recordAiRequestLog, resolveSessionById, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
+import { db, recordAiRequestLog, resolveSessionById, resolveSessionByRawToken, type AuthenticatedContext } from "./server/db.ts";
 import { SESSION_COOKIE_NAME } from "./server/oauth.ts";
 import { enforceDiagnosisRelevance, type DiagnosisResult } from "./server/diagnosisValidation.ts";
 import {
@@ -436,6 +438,104 @@ async function startServer() {
   });
 
   registerAuthRoutes(app, broadcastWs);
+
+  // Execute only declarative, allowlisted API tests. The runner never evaluates
+  // user code, accepts client-supplied hostnames, or follows redirects.
+  app.post("/api/runner/execute", requireAuth, (req, res, next) => {
+    if (!checkRateLimit(req, "/api/runner/execute", 6)) {
+      return res.status(429).json({ success: false, error: "Too many test runs. Please wait before trying again.", code: "RATE_LIMITED" });
+    }
+    next();
+  }, async (req, res) => {
+    const auth = getAuthFromRequest(req);
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+    const suiteName = typeof req.body?.suiteName === "string" ? req.body.suiteName.trim().slice(0, 120) : "";
+    if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > 65_536) {
+      return res.status(413).json({ success: false, error: "Test execution payload exceeds the 64 KB limit.", code: "PAYLOAD_TOO_LARGE" });
+    }
+    const rawCases = req.body?.cases;
+
+    if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
+      return res.status(400).json({ success: false, error: "A valid projectId is required.", code: "INVALID_PROJECT" });
+    }
+    if (!suiteName || !Array.isArray(rawCases) || rawCases.length < 1 || rawCases.length > 5) {
+      return res.status(400).json({ success: false, error: "suiteName and 1–5 selected test cases are required.", code: "INVALID_INPUT" });
+    }
+    const cases = rawCases.map((item: unknown, index: number) => {
+      const candidate = item && typeof item === "object" && !Array.isArray(item)
+        ? item as Record<string, unknown>
+        : {};
+      return {
+        id: typeof candidate.id === "string" ? candidate.id.slice(0, 100) : "case-" + (index + 1),
+        title: typeof candidate.title === "string" ? candidate.title.slice(0, 300) : "Untitled test",
+        executionPlan: candidate.executionPlan ?? null
+      };
+    }) as Parameters<typeof executeTestSuite>[0]["cases"];
+
+    try {
+      const result = await executeTestSuite({ suiteName, cases, env: process.env });
+      const runId = crypto.randomUUID();
+      const executedAt = new Date().toISOString();
+
+      db.prepare(
+        "INSERT INTO test_runs (id, user_id, project_id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run(
+        runId, auth.user.id, projectId, suiteName, result.status, result.durationMs,
+        result.failed, result.summary, JSON.stringify(result.cases), JSON.stringify(result.logs), executedAt
+      );
+
+      return res.status(200).json({ success: true, runId, suiteName, projectId, executedAt, ...result });
+    } catch (error) {
+      console.error("Test runner failed:", {
+        userId: auth.user.id,
+        projectId,
+        message: error instanceof Error ? error.message : "Unknown runner error"
+      });
+      return res.status(500).json({
+        success: false,
+        error: "The test run could not be completed or recorded. No passing result was returned.",
+        code: "RUNNER_FAILURE"
+      });
+    }
+  });
+
+  app.get("/api/runner/history", requireAuth, (req, res) => {
+    const auth = getAuthFromRequest(req);
+    const projectId = typeof req.query.projectId === "string" ? req.query.projectId.trim() : "";
+    if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
+      return res.status(400).json({ success: false, error: "A valid projectId is required.", code: "INVALID_PROJECT" });
+    }
+    if (!checkRateLimit(req, "/api/runner/history", 30)) {
+      return res.status(429).json({ success: false, error: "Too many history requests.", code: "RATE_LIMITED" });
+    }
+    const rows = db.prepare(
+      "SELECT id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at " +
+      "FROM test_runs WHERE user_id = ? AND project_id = ? ORDER BY executed_at DESC LIMIT 50"
+    ).all(auth.user.id, projectId) as Array<{
+      id: string; suite_name: string; status: string; duration_ms: number; issues: number;
+      summary: string; cases_json: string; logs_json: string; executed_at: string;
+    }>;
+    const parseArray = (value: string): unknown[] => {
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    return res.json({
+      success: true,
+      runs: rows.map((row) => ({
+        id: row.id, suiteName: row.suite_name, status: row.status,
+        durationMs: row.duration_ms, issues: row.issues, summary: row.summary,
+        cases: parseArray(row.cases_json), logs: parseArray(row.logs_json), executedAt: row.executed_at
+      }))
+    });
+  });
+
 
   const proxyHindsightWorkspaceRequest = async (
     req: express.Request,
@@ -951,7 +1051,7 @@ async function startServer() {
       const interaction = await ai.interactions.create({
         model,
         system_instruction:
-          "You are an automated QA test architect. Generate exactly five high-signal test cases: one each in Positive, Negative, Security, Boundary, and Edge Case categories. Incorporate relevant Hindsight memories when applicable. Return one JSON object with exactly this shape: {\"suiteName\":\"string\",\"cases\":[{\"title\":\"specific test action\",\"expected\":\"observable expected result\",\"category\":\"Positive|Negative|Security|Boundary|Edge Case\"}]}. The cases array must contain five objects. Do not return Markdown, commentary, or any other keys.",
+          "You are an automated QA test architect. Generate exactly five high-signal test cases: one each in Positive, Negative, Security, Boundary, and Edge Case categories. Incorporate relevant Hindsight memories when applicable. Return one JSON object with this exact shape: {\"suiteName\":\"string\",\"cases\":[{\"title\":\"specific test action\",\"expected\":\"observable expected result\",\"category\":\"Positive|Negative|Security|Boundary|Edge Case\",\"executionPlan\":null}]}. executionPlan must be null unless the supplied specification explicitly gives enough API contract detail to construct real HTTP requests, including the exact relative endpoint path, method, request fields/body, and expected response. NEVER invent endpoint paths, field names, credential values, or expected HTTP statuses. When and only when the details are explicitly present, executionPlan may be {\"requests\":[{\"method\":\"POST\",\"path\":\"/relative/allowlisted/path\",\"headers\":{\"content-type\":\"application/json\"},\"body\":{},\"expect\":{\"status\":200,\"jsonPath\":\"$.success\",\"equals\":true}}]}. The method field must be either GET or POST (not the literal text GET|POST). Each request requires an exact expected status. Use 1 to 8 requests per case. Put credentials and sensitive request-body values behind {{secret:NAME}} placeholders; never include real secrets. Sensitive body keys such as password, token, secret, apiKey, and authorization must use these placeholders. Authentication and API-key headers must also use placeholders. Only GET and POST are supported. For a rate-limit case, represent the individual attempts as sequential requests. The cases array must contain five objects. Do not return Markdown, commentary, or any other keys.",
         input: [
           `Input Source Type: ${sourceType || "Natural Language"}`,
           `Specification / Code:\n${content.slice(0, 6000)}`,
@@ -995,6 +1095,9 @@ async function startServer() {
           category: typeof item.category === "string" && validCategories.has(item.category)
             ? item.category
             : "Edge Case",
+          executionPlan: item.executionPlan && typeof item.executionPlan === "object" && !Array.isArray(item.executionPlan)
+            ? item.executionPlan
+            : null,
         }))
         .filter((item) => item.title && item.expected)
         .slice(0, 5);
