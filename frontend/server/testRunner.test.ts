@@ -69,6 +69,56 @@ test("blocks a path outside the configured allowlist without making a request", 
   assert.equal(calls, 0);
 });
 
+test("supports server-side bearer token placeholders without returning the token", async () => {
+  let authorization = "";
+  const result = await executeTestSuite({
+    suiteName: "authenticated API",
+    cases: [{
+      id: "auth",
+      title: "token-authenticated request",
+      executionPlan: {
+        requests: [{
+          method: "GET",
+          path: "/api/health",
+          headers: { authorization: "Bearer {{secret:ACCESS_TOKEN}}" },
+          expect: { status: 200 }
+        }]
+      }
+    }],
+    env: { ...configuredEnv, QA_RUNNER_SECRET_ACCESS_TOKEN: "staging-access-token" },
+    fetchImpl: async (_url, init) => {
+      authorization = new Headers(init?.headers).get("authorization") || "";
+      return new Response("ok", { status: 200 });
+    }
+  });
+  assert.equal(result.status, "Passed");
+  assert.equal(authorization, "Bearer staging-access-token");
+  assert.doesNotMatch(JSON.stringify(result), /staging-access-token/);
+});
+
+test("blocks query strings so credentials cannot leak into stored request paths", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "unsafe URL",
+    cases: [{
+      id: "query",
+      title: "query token",
+      executionPlan: {
+        requests: [{
+          method: "GET",
+          path: "/api/health?token=plain-text-secret",
+          expect: { status: 200 }
+        }]
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => { calls += 1; return new Response("ok"); }
+  });
+  assert.equal(result.status, "Blocked");
+  assert.equal(calls, 0);
+  assert.doesNotMatch(JSON.stringify(result), /plain-text-secret/);
+});
+
 test("blocks arbitrary methods and unsafe absolute paths", async () => {
   const arbitraryMethod = await executeTestSuite({
     suiteName: "bad",
