@@ -351,3 +351,55 @@ test("blocks internal backend key on the external profile and blocks literal key
   assert.equal(literalSecret.status, "Blocked");
   assert.equal(calls, 0);
 });
+
+
+test("allows a single ten-request sequential burst within the suite budget", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "staging rate limit",
+    cases: [{
+      id: "burst",
+      title: "ten sequential bounded requests",
+      executionPlan: {
+        requests: Array.from({ length: 10 }, () => ({
+          method: "GET" as const,
+          path: "/api/health",
+          expect: { status: 200 }
+        }))
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
+  });
+  assert.equal(result.status, "Passed");
+  assert.equal(result.cases[0].requests.length, 10);
+  assert.equal(calls, 10);
+});
+
+test("blocks an eleven-request case before making a network call", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "oversized burst",
+    cases: [{
+      id: "oversized",
+      title: "eleven requests are rejected",
+      executionPlan: {
+        requests: Array.from({ length: 11 }, () => ({
+          method: "GET" as const,
+          path: "/api/health",
+          expect: { status: 200 }
+        }))
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{}", { status: 200 });
+    }
+  });
+  assert.equal(result.status, "Blocked");
+  assert.equal(calls, 0);
+});
