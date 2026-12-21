@@ -409,7 +409,10 @@ export function TestGeneratorPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setApiContract(AUTOPILOT_LOGIN_API_CONTRACT_EXAMPLE)}
+                  onClick={() => {
+                    setApiContract(AUTOPILOT_LOGIN_API_CONTRACT_EXAMPLE);
+                    setPrompt("Test the AUTOPILOT QA secondary-admin password login: verify valid credentials, invalid passwords, SQL-injection input handling, missing-password validation, and the staging-only rate limit.");
+                  }}
                   className="px-gutter-sm py-gutter-xs rounded border border-outline text-secondary hover:border-primary font-label text-label-sm"
                   title="Example requires a separate staging frontend and a staging-only secondary-admin test account."
                 >
