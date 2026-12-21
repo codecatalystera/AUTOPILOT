@@ -14,7 +14,8 @@
     "test:security": "tsx --test server/websocketSecurity.test.ts server/securityHeaders.test.ts",
     "test:diagnosis": "tsx --test server/diagnosisValidation.test.ts",
     "test:runner": "tsx --test server/testRunner.test.ts",
-    "test": "npm run test:security && npm run test:diagnosis && npm run test:runner"
+    "test:auth-rate-limit": "tsx --test server/authLoginRateLimit.test.ts",
+    "test": "npm run test:security && npm run test:diagnosis && npm run test:runner && npm run test:auth-rate-limit"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
