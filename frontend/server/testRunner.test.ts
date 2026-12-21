@@ -265,3 +265,89 @@ test("internal profile never falls back to legacy external runner secrets or tar
   assert.equal(calls, 0);
   assert.match(result.cases[0].detail, /Internal runner is not configured/);
 });
+
+
+test("allows the internal backend key only through the internal profile secret", async () => {
+  let observedHeader = "";
+  const internalPlan: TestExecutionPlan = {
+    requests: [{
+      method: "POST",
+      path: "/api/ai/analyze",
+      headers: { "x-autopilot-internal-key": "{{secret:BACKEND_API_KEY}}" },
+      body: { scenario: "Validate a staging API health scenario." },
+      expect: { status: 200 }
+    }]
+  };
+  const result = await executeTestSuite({
+    suiteName: "internal backend authentication",
+    targetProfile: "internal",
+    cases: [{ id: "internal-auth", title: "internal key is resolved server-side", executionPlan: internalPlan }],
+    env: {
+      NODE_ENV: "test",
+      QA_RUNNER_INTERNAL_TARGET_URL: "https://autopilot-qa-api-staging.onrender.com",
+      QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES: "/api/ai/analyze",
+      QA_RUNNER_INTERNAL_SECRET_BACKEND_API_KEY: "internal-backend-only-secret"
+    },
+    fetchImpl: async (_url, init) => {
+      observedHeader = new Headers(init?.headers).get("x-autopilot-internal-key") || "";
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
+  });
+  assert.equal(result.status, "Passed");
+  assert.equal(observedHeader, "internal-backend-only-secret");
+  assert.doesNotMatch(JSON.stringify(result), /internal-backend-only-secret/);
+});
+
+test("blocks internal backend key on the external profile and blocks literal key values", async () => {
+  let calls = 0;
+  const internalHeaderPlan: TestExecutionPlan = {
+    requests: [{
+      method: "POST",
+      path: "/api/ai/analyze",
+      headers: { "x-autopilot-internal-key": "{{secret:BACKEND_API_KEY}}" },
+      body: { scenario: "Validate a staging API health scenario." },
+      expect: { status: 200 }
+    }]
+  };
+  const external = await executeTestSuite({
+    suiteName: "external must not receive internal credentials",
+    targetProfile: "external",
+    cases: [{ id: "external-auth", title: "internal header forbidden externally", executionPlan: internalHeaderPlan }],
+    env: {
+      NODE_ENV: "test",
+      QA_RUNNER_EXTERNAL_TARGET_URL: "https://partner-staging.example.test",
+      QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES: "/api/ai/analyze",
+      QA_RUNNER_EXTERNAL_SECRET_BACKEND_API_KEY: "external-secret-must-not-be-used"
+    },
+    fetchImpl: async () => { calls += 1; return new Response("{}", { status: 200 }); }
+  });
+  assert.equal(external.status, "Blocked");
+  assert.equal(calls, 0);
+
+  const literalSecret = await executeTestSuite({
+    suiteName: "literal internal credential",
+    targetProfile: "internal",
+    cases: [{
+      id: "literal",
+      title: "literal internal key is forbidden",
+      executionPlan: {
+        requests: [{
+          method: "POST",
+          path: "/api/ai/analyze",
+          headers: { "x-autopilot-internal-key": "do-not-allow-literal-secrets" },
+          body: { scenario: "Validate a staging API health scenario." },
+          expect: { status: 200 }
+        }]
+      }
+    }],
+    env: {
+      NODE_ENV: "test",
+      QA_RUNNER_INTERNAL_TARGET_URL: "https://autopilot-qa-api-staging.onrender.com",
+      QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES: "/api/ai/analyze",
+      QA_RUNNER_INTERNAL_SECRET_BACKEND_API_KEY: "some-secret"
+    },
+    fetchImpl: async () => { calls += 1; return new Response("{}", { status: 200 }); }
+  });
+  assert.equal(literalSecret.status, "Blocked");
+  assert.equal(calls, 0);
+});
