@@ -80,7 +80,8 @@ const REQUEST_TIMEOUT_MS = 2_500;
 const MAX_TOTAL_REQUESTS = 10;
 const MAX_REQUEST_BODY_BYTES = 10_000;
 const MAX_RESPONSE_BODY_BYTES = 64_000;
-const ALLOWED_HEADERS = new Set(["accept", "content-type", "authorization", "x-api-key"]);
+const ALLOWED_HEADERS = new Set(["accept", "content-type", "authorization", "x-api-key", "x-autopilot-internal-key"]);
+const INTERNAL_ONLY_HEADERS = new Set(["x-autopilot-internal-key"]);
 const FORBIDDEN_HEADERS = new Set([
   "cookie", "set-cookie", "host", "content-length", "connection",
   "transfer-encoding", "proxy-authorization", "origin", "referer"
@@ -188,7 +189,7 @@ function containsUnreferencedSecret(value: unknown): boolean {
   return false;
 }
 
-function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[] } | { valid: false; reason: string } {
+function validatePlan(plan: unknown, profile: RunnerTargetProfile): { valid: true; requests: TestHttpRequest[] } | { valid: false; reason: string } {
   if (!isRecord(plan) || !Array.isArray(plan.requests) || plan.requests.length < 1 || plan.requests.length > MAX_REQUESTS_PER_CASE) {
     return { valid: false, reason: "No valid executable request plan was supplied. Add the exact API method, path, request, and expected response to the specification." };
   }
@@ -245,6 +246,12 @@ function validatePlan(plan: unknown): { valid: true; requests: TestHttpRequest[]
           /[\r\n]/.test(value)
         ) {
           return { valid: false, reason: "Request contains a disallowed or invalid header: " + name + "." };
+        }
+        if (INTERNAL_ONLY_HEADERS.has(lowerName) && profile !== "internal") {
+          return { valid: false, reason: "The internal API-key header is only allowed for the internal target profile." };
+        }
+        if (lowerName === "x-autopilot-internal-key" && !SECRET_REFERENCE.test(value)) {
+          return { valid: false, reason: "Internal API-key headers must use a server-side {{secret:NAME}} reference." };
         }
         if (
           lowerName === "authorization" &&
@@ -501,7 +508,7 @@ export async function executeTestSuite(options: RunnerOptions): Promise<SuiteRes
       continue;
     }
 
-    const plan = validatePlan(testCase?.executionPlan);
+    const plan = validatePlan(testCase?.executionPlan, targetProfile);
     if (plan.valid === false) {
       results.push({
         id: caseId,
