@@ -454,6 +454,11 @@ async function startServer() {
       return res.status(413).json({ success: false, error: "Test execution payload exceeds the 64 KB limit.", code: "PAYLOAD_TOO_LARGE" });
     }
     const rawCases = req.body?.cases;
+    const requestedProfile = req.body?.targetProfile;
+    if (requestedProfile !== undefined && requestedProfile !== "internal" && requestedProfile !== "external") {
+      return res.status(400).json({ success: false, error: "targetProfile must be internal or external.", code: "INVALID_TARGET_PROFILE" });
+    }
+    const targetProfile = requestedProfile === "internal" ? "internal" : "external";
 
     if (!auth) return res.status(401).json({ success: false, error: "Authentication required.", code: "UNAUTHORIZED" });
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(projectId)) {
@@ -474,15 +479,15 @@ async function startServer() {
     }) as Parameters<typeof executeTestSuite>[0]["cases"];
 
     try {
-      const result = await executeTestSuite({ suiteName, cases, env: process.env });
+      const result = await executeTestSuite({ suiteName, cases, targetProfile, env: process.env });
       const runId = crypto.randomUUID();
       const executedAt = new Date().toISOString();
 
       db.prepare(
-        "INSERT INTO test_runs (id, user_id, project_id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at) " +
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO test_runs (id, user_id, project_id, target_profile, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       ).run(
-        runId, auth.user.id, projectId, suiteName, result.status, result.durationMs,
+        runId, auth.user.id, projectId, targetProfile, suiteName, result.status, result.durationMs,
         result.failed, result.summary, JSON.stringify(result.cases), JSON.stringify(result.logs), executedAt
       );
 
@@ -512,10 +517,10 @@ async function startServer() {
       return res.status(429).json({ success: false, error: "Too many history requests.", code: "RATE_LIMITED" });
     }
     const rows = db.prepare(
-      "SELECT id, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at " +
+      "SELECT id, target_profile, suite_name, status, duration_ms, issues, summary, cases_json, logs_json, executed_at " +
       "FROM test_runs WHERE user_id = ? AND project_id = ? ORDER BY executed_at DESC LIMIT 50"
     ).all(auth.user.id, projectId) as Array<{
-      id: string; suite_name: string; status: string; duration_ms: number; issues: number;
+      id: string; target_profile: string; suite_name: string; status: string; duration_ms: number; issues: number;
       summary: string; cases_json: string; logs_json: string; executed_at: string;
     }>;
     const parseArray = (value: string): unknown[] => {
@@ -529,7 +534,7 @@ async function startServer() {
     return res.json({
       success: true,
       runs: rows.map((row) => ({
-        id: row.id, suiteName: row.suite_name, status: row.status,
+        id: row.id, targetProfile: row.target_profile, suiteName: row.suite_name, status: row.status,
         durationMs: row.duration_ms, issues: row.issues, summary: row.summary,
         cases: parseArray(row.cases_json), logs: parseArray(row.logs_json), executedAt: row.executed_at
       }))
