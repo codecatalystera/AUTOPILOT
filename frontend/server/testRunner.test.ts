@@ -351,3 +351,66 @@ test("blocks internal backend key on the external profile and blocks literal key
   assert.equal(literalSecret.status, "Blocked");
   assert.equal(calls, 0);
 });
+
+
+test("executes ten sequential login attempts and validates the final rate-limit response", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "staging login rate limit",
+    cases: [{
+      id: "burst",
+      title: "nine invalid attempts are followed by a rate-limit response",
+      executionPlan: {
+        requests: Array.from({ length: 10 }, (_, index) => ({
+          method: "POST" as const,
+          path: "/api/auth/login-password",
+          headers: { "content-type": "application/json" },
+          body: { email: "{{secret:USERNAME}}", password: "{{secret:PASSWORD}}" },
+          expect: index === 9
+            ? { status: 429, jsonPath: "$.code", equals: "RATE_LIMITED" }
+            : { status: 401, jsonPath: "$.code", equals: "INVALID_CREDENTIALS" }
+        }))
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => {
+      calls += 1;
+      const limited = calls === 10;
+      return new Response(JSON.stringify({
+        code: limited ? "RATE_LIMITED" : "INVALID_CREDENTIALS"
+      }), {
+        status: limited ? 429 : 401,
+        headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  assert.equal(result.status, "Passed");
+  assert.equal(result.cases[0].requests.length, 10);
+  assert.equal(calls, 10);
+  assert.doesNotMatch(JSON.stringify(result), /test-only-password|qa-user@example\.test/);
+});
+
+test("blocks an eleven-request case before making a network call", async () => {
+  let calls = 0;
+  const result = await executeTestSuite({
+    suiteName: "oversized burst",
+    cases: [{
+      id: "oversized",
+      title: "eleven requests are rejected",
+      executionPlan: {
+        requests: Array.from({ length: 11 }, () => ({
+          method: "GET" as const,
+          path: "/api/health",
+          expect: { status: 200 }
+        }))
+      }
+    }],
+    env: configuredEnv,
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{}", { status: 200 });
+    }
+  });
+  assert.equal(result.status, "Blocked");
+  assert.equal(calls, 0);
+});

@@ -19,6 +19,16 @@ interface GeneratedCase {
 
 const SOURCE_TABS: SourceTab[] = ["Natural Language", "Source Code", "API Docs", "Feature Spec"];
 
+const AUTOPILOT_LOGIN_API_CONTRACT_EXAMPLE = `Endpoint: POST /api/auth/login-password
+Content-Type: application/json
+Request body for a valid staging secondary-admin login:
+{"email":"{{secret:TEST_ADMIN_EMAIL}}","password":"{{secret:TEST_ADMIN_PASSWORD}}"}
+Expected successful login: HTTP 200; JSON $.isAdminSession equals true; JSON $.user.email exists.
+For an invalid password, use the same email and {{secret:TEST_ADMIN_WRONG_PASSWORD}}; expect HTTP 401 and JSON $.code equals "INVALID_CREDENTIALS".
+For SQL-injection input, set email to the literal string "' OR 1=1--"; expect HTTP 400 and JSON $.code equals "INVALID_EMAIL".
+For the missing-password boundary case, use the valid email placeholder and an empty password string; expect HTTP 400 and JSON $.code equals "INVALID_INPUT".
+Rate-limit case: run this case by itself after the five-minute rate-limit window has reset. Staging must have AUTOPILOT_STAGING_MODE=true and QA_AUTH_LOGIN_RATE_LIMIT_MAX=9. Send 10 sequential POST requests with the valid email placeholder and wrong-password placeholder. Requests 1-9 expect HTTP 401 and JSON $.code equals "INVALID_CREDENTIALS"; request 10 expects HTTP 429 and JSON $.code equals "RATE_LIMITED".`;
+
 function categoryBadgeClass(category: CaseCategory): string {
   switch (category) {
     case "Positive":
@@ -48,6 +58,7 @@ export function TestGeneratorPage() {
   const [prompt, setPrompt] = useState(
     "Test whether a registered user can log in with the correct password and cannot log in with an incorrect password. Include rate-limiting and SQL injection checks."
   );
+  const [apiContract, setApiContract] = useState("");
   const [suiteName, setSuiteName] = useState("No suite generated");
   const [cases, setCases] = useState<GeneratedCase[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -90,6 +101,7 @@ export function TestGeneratorPage() {
           sourceType: activeTab,
           projectId: activeProject.id,
           content: prompt.trim(),
+          apiContract: apiContract.trim(),
           memories: memories.slice(0, 5),
         }),
       });
@@ -125,7 +137,11 @@ export function TestGeneratorPage() {
             ? item.category
             : "Positive",
           selected: true,
-          executionPlan: item.executionPlan && typeof item.executionPlan === "object" && Array.isArray((item.executionPlan as TestExecutionPlan).requests)
+          executionPlan: item.executionPlan &&
+            typeof item.executionPlan === "object" &&
+            Array.isArray((item.executionPlan as TestExecutionPlan).requests) &&
+            (item.executionPlan as TestExecutionPlan).requests.length >= 1 &&
+            (item.executionPlan as TestExecutionPlan).requests.length <= 10
             ? item.executionPlan as TestExecutionPlan
             : null,
         }))
@@ -154,8 +170,9 @@ export function TestGeneratorPage() {
   };
 
   const handleRunSelected = async () => {
-    const selectedCases = cases.filter((c) => c.selected);
-    if (selectedCases.length === 0 || executionBusy) return;
+    const selectedCases = cases.filter((c) => c.selected && c.executionPlan);
+    const requestCount = selectedCases.reduce((total, testCase) => total + testCase.executionPlan!.requests.length, 0);
+    if (selectedCases.length === 0 || executionBusy || requestCount > 10) return;
 
     setExecutionBusy(true);
     setActiveStep(3);
@@ -297,6 +314,14 @@ export function TestGeneratorPage() {
   ];
 
   const selectedCount = cases.filter((c) => c.selected).length;
+  const executableSelectedCases = cases.filter((c) => c.selected && c.executionPlan);
+  const executableSelectedCount = executableSelectedCases.length;
+  const selectedMissingPlanCount = selectedCount - executableSelectedCount;
+  const selectedRequestCount = executableSelectedCases.reduce(
+    (total, testCase) => total + (testCase.executionPlan?.requests.length || 0),
+    0
+  );
+  const selectedRequestBudgetExceeded = selectedRequestCount > 10;
 
   return (
     <ShellLayout breadcrumbLabel="Test Generator" searchPlaceholder="Search tests, suites, or memories...">
@@ -378,6 +403,40 @@ export function TestGeneratorPage() {
               className="w-full p-gutter-md rounded bg-surface border border-outline text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
             />
 
+            <section className="rounded-md border border-outline bg-surface-secondary p-gutter-md flex flex-col gap-gutter-sm">
+              <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 className="font-title text-title-md text-on-surface">Execution API Contract (optional)</h3>
+                  <p className="font-body text-body-sm text-text-secondary">
+                    Add the exact method, relative path, request fields, and expected HTTP/JSON responses. Without this contract, AI cases remain suggestions and are not executable.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApiContract(AUTOPILOT_LOGIN_API_CONTRACT_EXAMPLE);
+                    setPrompt("Test the AUTOPILOT QA secondary-admin password login: verify valid credentials, invalid passwords, SQL-injection input handling, missing-password validation, and the staging-only rate limit.");
+                  }}
+                  className="px-gutter-sm py-gutter-xs rounded border border-outline text-secondary hover:border-primary font-label text-label-sm"
+                  title="Example requires a separate staging frontend and a staging-only secondary-admin test account."
+                >
+                  Insert AUTOPILOT login example
+                </button>
+              </div>
+              <textarea
+                rows={7}
+                value={apiContract}
+                onChange={(event) => setApiContract(event.target.value)}
+                maxLength={4000}
+                placeholder={"POST /api/example\nContent-Type: application/json\nRequest body: {\"email\":\"{{secret:EMAIL}}\"}\nSuccess: HTTP 200; $.success equals true\nInvalid input: HTTP 400; $.code equals \"INVALID_INPUT\""}
+                aria-label="Execution API contract"
+                className="w-full p-gutter-md rounded bg-surface border border-outline text-body-sm font-mono text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+              />
+              <p className="font-body text-body-xs text-text-muted">
+                Use {"{{secret:NAME}}"} placeholders for credentials. Store their values only in the selected runner profile's server-side Render environment variables. The AUTOPILOT login example requires a separate staging frontend; it will not run against the backend-only staging service.
+              </p>
+            </section>
+
             {genError && (
               <p role="alert" className="font-body text-body-sm text-warning">
                 AI Generator notice: {genError}
@@ -452,14 +511,24 @@ export function TestGeneratorPage() {
               </label>
               <button
                 type="button"
-                disabled={selectedCount === 0 || executionBusy}
+                disabled={executableSelectedCount === 0 || selectedRequestBudgetExceeded || executionBusy}
                 onClick={() => void handleRunSelected()}
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary text-on-secondary hover:opacity-90 disabled:opacity-50 transition-opacity duration-state-change"
               >
                 <Play className="w-4 h-4" aria-hidden="true" />
-                <span className="font-label text-label-md">{executionBusy ? "Executing..." : `Execute Selected Tests (${selectedCount})`}</span>
+                <span className="font-label text-label-md">{executionBusy ? "Executing..." : `Execute Executable Tests (${executableSelectedCount})`}</span>
               </button>
             </header>
+            {selectedCount > 0 && (
+              <p role="status" className="font-body text-body-sm text-text-secondary">
+                {selectedMissingPlanCount > 0
+                  ? `${selectedMissingPlanCount} selected suggestion(s) have no API request plan and will not be sent to the runner. `
+                  : ""}
+                {selectedRequestBudgetExceeded
+                  ? "The selected plans exceed the 10-request suite limit. Deselect cases or run a burst test by itself."
+                  : `${selectedRequestCount}/10 API request budget used by executable selections.`}
+              </p>
+            )}
 
             <ul className="flex flex-col gap-gutter-sm">
               {cases.length === 0 ? (
@@ -484,6 +553,29 @@ export function TestGeneratorPage() {
                       <span className="font-label text-label-sm text-text-muted">
                         {tc.executionPlan ? `${tc.executionPlan.requests.length} executable API request(s)` : "Execution plan missing — add the exact API endpoint and expected response"}
                       </span>
+                      {tc.executionPlan && (
+                        <details className="mt-1 rounded border border-outline p-gutter-sm">
+                          <summary className="cursor-pointer font-label text-label-sm text-secondary">
+                            Inspect request plan (values hidden)
+                          </summary>
+                          <ol className="mt-2 flex flex-col gap-gutter-xs">
+                            {tc.executionPlan.requests.map((request, requestIndex) => {
+                              const bodyFields = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+                                ? Object.keys(request.body as Record<string, unknown>)
+                                : [];
+                              return (
+                                <li key={requestIndex} className="flex flex-col gap-0.5">
+                                  <code className="text-body-xs text-on-surface">{request.method} {request.path}</code>
+                                  <span className="font-body text-body-xs text-text-muted">
+                                    Expected HTTP {request.expect.status}
+                                    {bodyFields.length > 0 ? ` · Body fields: ${bodyFields.join(", ")} (values hidden)` : ""}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </details>
+                      )}
                     </span>
                   </label>
                   <span
