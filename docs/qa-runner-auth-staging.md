@@ -64,7 +64,7 @@ On the staging AUTOPILOT QA app:
 4. Select **AUTOPILOT QA (internal staging)**.
 5. Generate the cases and inspect every request plan before execution.
 6. Run the positive, invalid-password, injection, and missing-password cases only against the isolated staging app.
-7. Select the rate-limit case by itself. It deliberately contains ten sequential attempts and uses the full ten-request suite budget.
+7. Wait until five minutes have passed since the last login attempt from the runner's egress IP, then select the rate-limit case by itself. It deliberately contains ten sequential attempts and uses the full ten-request suite budget.
 
 The example uses server-side secret placeholders. The runner resolves them from the internal profile's Render environment variables. Actual values are never included in the generated plan, browser payload, or run result.
 
