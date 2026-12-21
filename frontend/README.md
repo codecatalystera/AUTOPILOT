@@ -48,10 +48,11 @@ The Test Generator provides two isolated target profiles:
 Configure each profile independently on the frontend server. The browser may select a profile, but cannot submit a hostname, change its allowlist, or access the other profile's secrets.
 
 ```dotenv
-QA_RUNNER_INTERNAL_TARGET_URL="https://autopilot-internal-staging.example"
-QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES="/api/auth,/api/health"
+QA_RUNNER_INTERNAL_TARGET_URL="https://autopilot-qa-api-staging.onrender.com"
+QA_RUNNER_INTERNAL_ALLOWED_PATH_PREFIXES="/api/health,/api/ai/analyze,/api/memory/workspace/status"
 QA_RUNNER_INTERNAL_SECRET_LOGIN_USERNAME="internal-staging-user"
 QA_RUNNER_INTERNAL_SECRET_LOGIN_PASSWORD="internal-staging-password"
+QA_RUNNER_INTERNAL_SECRET_BACKEND_API_KEY="same-value-as-staging-backend-AUTOPILOT_INTERNAL_API_KEY"
 
 QA_RUNNER_EXTERNAL_TARGET_URL="https://partner-api-staging.example"
 QA_RUNNER_EXTERNAL_ALLOWED_PATH_PREFIXES="/v2/auth,/v2/health"
