@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import express from "express";
+import { getLoginPasswordRateLimit } from "./authLoginRateLimit.ts";
 import QRCode from "qrcode";
 import {
   AUTH_STATE_PATH,
@@ -592,7 +593,7 @@ export function registerAuthRoutes(
 
   // Email & Password Login (normal users + optional secondary admin with password)
   app.post("/api/auth/login-password", (req, res) => {
-    if (!checkRateLimit(req, "login-password", 30)) {
+    if (!checkRateLimit(req, "login-password", getLoginPasswordRateLimit())) {
       return res.status(429).json({ error: "Too many login attempts.", code: "RATE_LIMITED" });
     }
     const { email, password, totpCode } = req.body as {
