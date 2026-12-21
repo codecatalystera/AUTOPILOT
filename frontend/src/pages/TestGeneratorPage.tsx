@@ -27,7 +27,7 @@ Expected successful login: HTTP 200; JSON $.isAdminSession equals true; JSON $.u
 For an invalid password, use the same email and {{secret:TEST_ADMIN_WRONG_PASSWORD}}; expect HTTP 401 and JSON $.code equals "INVALID_CREDENTIALS".
 For SQL-injection input, set email to the literal string "' OR 1=1--"; expect HTTP 400 and JSON $.code equals "INVALID_EMAIL".
 For the missing-password boundary case, use the valid email placeholder and an empty password string; expect HTTP 400 and JSON $.code equals "INVALID_INPUT".
-Rate-limit case: run this case by itself. Staging must have AUTOPILOT_STAGING_MODE=true and QA_AUTH_LOGIN_RATE_LIMIT_MAX=9. Send 10 sequential POST requests with the valid email placeholder and wrong-password placeholder. Requests 1-9 expect HTTP 401 and JSON $.code equals "INVALID_CREDENTIALS"; request 10 expects HTTP 429 and JSON $.code equals "RATE_LIMITED".`;
+Rate-limit case: run this case by itself after the five-minute rate-limit window has reset. Staging must have AUTOPILOT_STAGING_MODE=true and QA_AUTH_LOGIN_RATE_LIMIT_MAX=9. Send 10 sequential POST requests with the valid email placeholder and wrong-password placeholder. Requests 1-9 expect HTTP 401 and JSON $.code equals "INVALID_CREDENTIALS"; request 10 expects HTTP 429 and JSON $.code equals "RATE_LIMITED".`;
 
 function categoryBadgeClass(category: CaseCategory): string {
   switch (category) {
