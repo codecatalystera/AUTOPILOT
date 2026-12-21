@@ -353,30 +353,41 @@ test("blocks internal backend key on the external profile and blocks literal key
 });
 
 
-test("allows a single ten-request sequential burst within the suite budget", async () => {
+test("executes ten sequential login attempts and validates the final rate-limit response", async () => {
   let calls = 0;
   const result = await executeTestSuite({
-    suiteName: "staging rate limit",
+    suiteName: "staging login rate limit",
     cases: [{
       id: "burst",
-      title: "ten sequential bounded requests",
+      title: "nine invalid attempts are followed by a rate-limit response",
       executionPlan: {
-        requests: Array.from({ length: 10 }, () => ({
-          method: "GET" as const,
-          path: "/api/health",
-          expect: { status: 200 }
+        requests: Array.from({ length: 10 }, (_, index) => ({
+          method: "POST" as const,
+          path: "/api/auth/login-password",
+          headers: { "content-type": "application/json" },
+          body: { email: "{{secret:USERNAME}}", password: "{{secret:PASSWORD}}" },
+          expect: index === 9
+            ? { status: 429, jsonPath: "$.code", equals: "RATE_LIMITED" }
+            : { status: 401, jsonPath: "$.code", equals: "INVALID_CREDENTIALS" }
         }))
       }
     }],
     env: configuredEnv,
     fetchImpl: async () => {
       calls += 1;
-      return new Response(JSON.stringify({ success: true }), { status: 200 });
+      const limited = calls === 10;
+      return new Response(JSON.stringify({
+        code: limited ? "RATE_LIMITED" : "INVALID_CREDENTIALS"
+      }), {
+        status: limited ? 429 : 401,
+        headers: { "content-type": "application/json" }
+      });
     }
   });
   assert.equal(result.status, "Passed");
   assert.equal(result.cases[0].requests.length, 10);
   assert.equal(calls, 10);
+  assert.doesNotMatch(JSON.stringify(result), /test-only-password|qa-user@example\.test/);
 });
 
 test("blocks an eleven-request case before making a network call", async () => {
