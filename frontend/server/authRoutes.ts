@@ -591,7 +591,7 @@ export function registerAuthRoutes(
     });
   });
 
-  // Email & Password Login (normal users + optional secondary admin with password)
+  // Password login is reserved for secondary-admin accounts; normal developer sign-in uses Supabase Auth.
   app.post("/api/auth/login-password", (req, res) => {
     if (!checkRateLimit(req, "login-password", getLoginPasswordRateLimit())) {
       return res.status(429).json({ error: "Too many login attempts.", code: "RATE_LIMITED" });
