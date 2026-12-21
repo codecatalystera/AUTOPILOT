@@ -75,7 +75,7 @@ interface RunnerOptions {
 }
 
 const MAX_CASES = 5;
-const MAX_REQUESTS_PER_CASE = 8;
+const MAX_REQUESTS_PER_CASE = 10;
 const REQUEST_TIMEOUT_MS = 2_500;
 const MAX_TOTAL_REQUESTS = 10;
 const MAX_REQUEST_BODY_BYTES = 10_000;
