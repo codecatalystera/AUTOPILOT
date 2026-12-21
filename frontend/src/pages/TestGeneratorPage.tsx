@@ -137,7 +137,11 @@ export function TestGeneratorPage() {
             ? item.category
             : "Positive",
           selected: true,
-          executionPlan: item.executionPlan && typeof item.executionPlan === "object" && Array.isArray((item.executionPlan as TestExecutionPlan).requests)
+          executionPlan: item.executionPlan &&
+            typeof item.executionPlan === "object" &&
+            Array.isArray((item.executionPlan as TestExecutionPlan).requests) &&
+            (item.executionPlan as TestExecutionPlan).requests.length >= 1 &&
+            (item.executionPlan as TestExecutionPlan).requests.length <= 10
             ? item.executionPlan as TestExecutionPlan
             : null,
         }))
@@ -549,6 +553,29 @@ export function TestGeneratorPage() {
                       <span className="font-label text-label-sm text-text-muted">
                         {tc.executionPlan ? `${tc.executionPlan.requests.length} executable API request(s)` : "Execution plan missing — add the exact API endpoint and expected response"}
                       </span>
+                      {tc.executionPlan && (
+                        <details className="mt-1 rounded border border-outline p-gutter-sm">
+                          <summary className="cursor-pointer font-label text-label-sm text-secondary">
+                            Inspect request plan (values hidden)
+                          </summary>
+                          <ol className="mt-2 flex flex-col gap-gutter-xs">
+                            {tc.executionPlan.requests.map((request, requestIndex) => {
+                              const bodyFields = request.body && typeof request.body === "object" && !Array.isArray(request.body)
+                                ? Object.keys(request.body as Record<string, unknown>)
+                                : [];
+                              return (
+                                <li key={requestIndex} className="flex flex-col gap-0.5">
+                                  <code className="text-body-xs text-on-surface">{request.method} {request.path}</code>
+                                  <span className="font-body text-body-xs text-text-muted">
+                                    Expected HTTP {request.expect.status}
+                                    {bodyFields.length > 0 ? ` · Body fields: ${bodyFields.join(", ")} (values hidden)` : ""}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </details>
+                      )}
                     </span>
                   </label>
                   <span
